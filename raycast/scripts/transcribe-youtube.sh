@@ -39,7 +39,7 @@ trap \"rm -rf \$TMP\" EXIT
 if yt-dlp --audio-format mp3 --extract-audio -o \"\$TMP/%(title)s.%(ext)s\" \"$URL\" \
    && AUDIO=\$(ls \"\$TMP\"/*.mp3 2>/dev/null | head -1) \
    && [ -n \"\$AUDIO\" ] \
-   && typewhisper transcribe \"\$AUDIO\" | pbcopy; then
+   && yap \"\$AUDIO\" | pbcopy; then
   osascript -e \"display notification \\\"Transcript copied to clipboard\\\" with title \\\"YouTube Transcribe\\\"\"
   sleep 2
   tmux kill-window -t $SESSION:$WINDOW_NAME
