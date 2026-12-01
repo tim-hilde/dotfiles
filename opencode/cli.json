@@ -1,7 +1,7 @@
 {
   "$schema": "https://opencode.ai/v2/cli.json",
   "theme": {
-    "name": "catppuccin",
+    "name": "catppuccin-mocha-peach",
     "mode": "dark"
   },
   "keybinds": {
