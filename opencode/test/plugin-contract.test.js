@@ -148,7 +148,7 @@ const pluginDirs = readdirSync(pluginsDir, { withFileTypes: true })
   .filter((entry) => entry.isDirectory())
   .map((entry) => entry.name)
   // plugins/tui/ only groups the TUI plugins that cli.json loads; the server skips folders without an entry.
-  .filter((dir) => ["index.js", "tui.js"].some((file) => existsSync(join(pluginsDir, dir, file))));
+  .filter((dir) => readdirSync(join(pluginsDir, dir)).some((file) => /^(server|index|tui)\.[cm]?[jt]sx?$/.test(file)));
 
 for (const dir of pluginDirs) {
   test(`${dir}/ is a loadable OpenCode 2 plugin directory`, async () => {
