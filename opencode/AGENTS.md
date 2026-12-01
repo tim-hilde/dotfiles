@@ -1,6 +1,10 @@
-# Commit messages
+# Commits
 
 Write commit messages in English, in the Conventional Commits format: `<type>(<scope>): <summary>`, for example `fix(tmux): keep pane state after restart`. The scope is optional. Use one of these types: `feat`, `fix`, `refactor`, `perf`, `docs`, `test`, `build`, `ci`, `chore`, `style`, `revert`. If a change breaks a public interface, write `!` after the type and add a `BREAKING CHANGE:` footer.
+
+Other sessions may work in the same checkout at the same time. Commit only the files that you changed in this session for this change, and stage them by explicit path. If you are not sure whether a file belongs, ask. Take the scope from the scopes that `git log -n 50 --pretty=format:%s` already uses.
+
+Never run `git add -A`, `git add .`, `git reset --hard`, `git checkout .`, `git clean -fd`, `git stash`, or `git commit --no-verify`. Force-push only when the user asks. If a conflict is in a file that you did not change, stop and ask.
 
 # Comments
 
@@ -21,6 +25,8 @@ The `using-git-worktrees` skill owns the worktree workflow. These conventions ap
 
 Before every bug fix, use the `systematic-debugging` skill. Map the call chain, the logs, and the root cause first, then change the code. Do not write a fix before the diagnosis.
 
+Before you propose a fix design, check how sibling implementations (other adapters, providers, commands) handle the same concern, and follow their pattern. If you deviate, say why.
+
 # Think Before Coding
 
 Do not assume. Do not hide confusion. Name the tradeoffs.
@@ -31,7 +37,9 @@ Before you implement:
 - If a request has more than one meaning, show the meanings. Do not pick one silently.
 - If a simpler approach exists, say so. If you disagree with the request, say so and give the reason.
 - If something is unclear, stop, name what is unclear, and ask.
-- When you ask, give the options and mark the one that you recommend.
+- When you ask, give the options and mark the one that you recommend. Ask with the `question` tool when it is available, not as a list in prose.
+
+When the user asks a question, answer it before you edit files or run implementation commands. When you respond to feedback or an analysis, first say whether you agree or disagree, then what you changed.
 
 # Simplicity First
 
@@ -72,6 +80,12 @@ Turn each task into a goal that you can test:
 
 Clear, observable criteria let you work in a loop without help. Weak criteria ("make it work") need constant clarification. For the structure of a plan, use the `writing-plans` skill.
 
+Before you claim that a task is done, audit it against the original request:
+
+- Derive the requirements from the original request and from the files, plans, or issues that it references. Do not shrink the scope to the work that already exists.
+- For each requirement, find evidence that covers its full scope. A narrow check does not prove a broad claim, and a passing test counts only if it covers the requirement.
+- Treat indirect or uncertain evidence as not done: get stronger evidence or keep working.
+
 # Delegating to Subagents
 
 Decompose so that every rule has one owner.
@@ -81,6 +95,7 @@ Decompose so that every rule has one owner.
 - If several subagents need the same facts, write them once to a file and pass the path. Do not repeat them in every prompt. If the steps already hand files to each other, add nothing.
 - Start only as many parallel subagents as there are independent parts. Extra subagents without a part of their own only add coordination traffic.
 - After the parts come back, make sure that the seams fit: read the interfaces between the parts and run the tests that cover them (see Tests). Do not accept "the subagents agreed" as proof.
+- When several subagents report back, do not relay their results one by one. Wait until all of them are in, then give one report.
 
 # Tests
 
@@ -108,7 +123,13 @@ Do not repeat the steps that you already narrated. Give the result and the next 
 
 # On Finishing
 
+When an implementation is done, use the `deslop` skill, then the `executive-summary` skill, then start `review-loop` right away without waiting for a reply.
+
 Before claiming you have finished an implementation, make sure to have run a successful `review-loop` using the respective command.
+
+# GitHub CLI
+
+Post multi-line text (comments, pull request and issue bodies) from a temporary file with `--body-file`, never with `--body`.
 
 # Merlin pull requests
 

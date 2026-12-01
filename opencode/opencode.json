@@ -36,6 +36,66 @@
       "effect": "allow"
     },
     {
+      "action": "external_directory",
+      "resource": "~/.cache/checkouts/*",
+      "effect": "allow"
+    },
+    {
+      "action": "read",
+      "resource": "*.env",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "*.env.*",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "~/.ssh/*",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "~/.aws/*",
+      "effect": "deny"
+    },
+    {
+      "action": "edit",
+      "resource": "*.env",
+      "effect": "deny"
+    },
+    {
+      "action": "edit",
+      "resource": "*.env.*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "cat *.env",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "cat *.env.*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "rm -rf *",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "sudo *",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "chmod * 777",
+      "effect": "ask"
+    },
+    {
       "action": "websearch",
       "resource": "*",
       "effect": "allow"

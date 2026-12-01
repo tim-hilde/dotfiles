@@ -122,7 +122,7 @@ for (const file of files) {
       assert.equal(typeof hooks.dispose, "function", `${file} dispose must be a function`);
     }
 
-    const cleanup = await mod.default.setup(fakeServerContext().ctx);
+    const cleanup = await mod.default.setup(fakeServerContext());
     assert.ok(
       cleanup === undefined || typeof cleanup === "function",
       `${file} setup() may only return a cleanup function`,
@@ -131,34 +131,11 @@ for (const file of files) {
 }
 
 function fakeServerContext() {
-  const hooks = new Map();
-  const ctx = {
+  return {
     location: { directory: process.cwd() },
-    tool: {
-      hook: async (name, callback) => {
-        hooks.set(`tool.${name}`, callback);
-        return { dispose: async () => hooks.delete(`tool.${name}`) };
-      },
-    },
+    tool: { hook: async () => ({ dispose: async () => {} }) },
   };
-  return { ctx, hooks };
 }
-
-test("env-protection blocks .env reads in V2", async () => {
-  const { default: plugin } = await import(join(pluginsDir, "env-protection.js"));
-  const { ctx, hooks } = fakeServerContext();
-  await plugin.setup(ctx);
-  const before = hooks.get("tool.execute.before");
-
-  await assert.rejects(
-    async () => before({ tool: "read", input: { filePath: "/repo/.env.local" } }),
-    /Do not read \.env files/,
-  );
-  await assert.doesNotReject(async () =>
-    before({ tool: "read", input: { filePath: "/repo/README.md" } }),
-  );
-  await assert.doesNotReject(async () => before({ tool: "bash", input: { command: "cat .env" } }));
-});
 
 const assertV2Definition = (value, label) => {
   assert.equal(typeof value, "object", `${label} default must be an object`);

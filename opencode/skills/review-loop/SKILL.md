@@ -29,9 +29,9 @@ Narrow it to the tests that cover the changed files (see `# Tests` in the global
 Repeat until a round comes back clean, or stop after 6 rounds:
 
 1. Dispatch the `reviewer` subagent via the Task tool with exactly this prompt: `Code review <branch-name>`. Nothing else — no diff, no test results, no target ref, no worktree path. Do not instruct it how to review or what to focus on.
-2. Read its reply yourself. Treat the round as blocked if it contains any 🔴 Blocking finding, its Verdict is 🔄 Request Changes, or it reports a failing test run.
+2. Read its reply yourself. Treat the round as blocked if it contains any 🔴 Blocking finding, its Verdict is 🔄 Request Changes, or it reports a failing test run. A reply that is empty, cut off, or has no verdict is not a clean round: dispatch the reviewer again.
 3. Add this round's 🟡 Important / 🟢 Nit findings to a running backlog, deduped by file:line + issue (do this every round, blocked or not — a later round's fresh review has no memory of earlier rounds and may not resurface the same non-blocking findings).
-4. If blocked: fix the 🔴 Blocking findings yourself (follow `receiving-code-review` and `verification-before-completion`), best-effort fixing straightforward 🟡 Important findings too. Verify with the detected test command. Start the next round with a fresh dispatch.
+4. If blocked: fix the 🔴 Blocking findings yourself (follow `receiving-code-review` and `verification-before-completion`), best-effort fixing straightforward 🟡 Important findings too. If a finding is wrong or already fixed, say why in one line instead of fixing it. Do not add a local catch or fallback that hides a failure. Verify with the detected test command. Start the next round with a fresh dispatch.
 5. If round 6 ends still blocked, stop the loop and report the remaining blockers as unresolved — do not loop forever, but still run Triage below on the accumulated backlog before reporting.
 
 ## Triage
