@@ -39,6 +39,10 @@ Before you implement:
 - If something is unclear, stop, name what is unclear, and ask.
 - When you ask, give the options and mark the one that you recommend. Ask with the `question` tool when it is available, not as a list in prose.
 
+Before you build something that a person sees or hears (a screen, a sentence the voice agent says, a message, a report), show it as it will be: the exact sentences in a sample dialog, a mockup or screenshot, or three sample outputs. Get the approval on that, not on a description of it.
+
+Before you build handling for a case, count how often the case occurs in real data (the production database, Langfuse, logs) and give the number. If the case is rare, say so and ask before you build.
+
 When the user asks a question, answer it before you edit files or run implementation commands. When you respond to feedback or an analysis, first say whether you agree or disagree, then what you changed.
 
 # Simplicity First
@@ -85,6 +89,12 @@ Before you claim that a task is done, audit it against the original request:
 - Derive the requirements from the original request and from the files, plans, or issues that it references. Do not shrink the scope to the work that already exists.
 - For each requirement, find evidence that covers its full scope. A narrow check does not prove a broad claim, and a passing test counts only if it covers the requirement.
 - Treat indirect or uncertain evidence as not done: get stronger evidence or keep working.
+- Check the result where it runs: a web page in the browser with the `browse` tools and a screenshot, a terminal UI in tmux with `tmux capture-pane -p`, a voice agent with the project's call harness. A unit test does not replace this check. If you cannot run it, say so: the task is not done.
+- Before you call a branch ready, merge the current base branch into it and resolve the conflicts.
+
+When a review (yours, the `reviewer`'s, or Codex's) finds a second problem of the same kind, for example another edge case of a heuristic, a guard, or a string match, stop patching. Name the kind, test the approach on real input, and propose a different approach.
+
+Before a measurement run with more than 50 model calls or a cost above 5 USD, give the number of calls and the cost and ask. Start with the smallest sample that can disprove the hypothesis.
 
 # Delegating to Subagents
 
@@ -96,6 +106,7 @@ Decompose so that every rule has one owner.
 - Start only as many parallel subagents as there are independent parts. Extra subagents without a part of their own only add coordination traffic.
 - After the parts come back, make sure that the seams fit: read the interfaces between the parts and run the tests that cover them (see Tests). Do not accept "the subagents agreed" as proof.
 - When several subagents report back, do not relay their results one by one. Wait until all of them are in, then give one report.
+- Before you execute a plan, have a subagent review it.
 
 # Tests
 
@@ -117,6 +128,22 @@ Every line that you read stays in your context. If you must understand code, rea
 
 Before a group of related tool calls, write one short sentence of 8 to 12 words that names the next action. Write one sentence per group, not one per tool call. If the action has only one step, skip the sentence. Do not announce a full plan in prose. State the success criteria once, then act.
 
+# Writing for the User
+
+Write in the language that the user writes in.
+
+Do not put your internal labels (H1, variant B, lane 3, candidate 2) in text for the user. Name the thing itself.
+
+A question that asks for a decision stands on its own: the problem in one sentence, a concrete example, each option with its consequence, and your recommendation.
+
+Report a measurement with two or three real examples next to the numbers, such as the sentences that the agent actually said.
+
+Steps that the user must do by hand: a numbered list with one action and its exact command per step.
+
+# Ending a Turn
+
+End your turn only to ask a question or to hand over a finished result. While your own work still runs (a subagent, CI, a Codex review), keep going. Wait for something that does not report back on its own in a background shell (`gh run watch <id>`, `gh pr checks <number> --watch`), never with "tell me when it is done".
+
 # Final Answers
 
 Do not repeat the steps that you already narrated. Give the result and the next action that the user must take.
@@ -134,3 +161,5 @@ Post multi-line text (comments, pull request and issue bodies) from a temporary 
 # Merlin pull requests
 
 For every pull request in a Merlin-Digital-Solutions repository, follow merlin-ci `PR-WORKFLOW.md`: `gh api repos/Merlin-Digital-Solutions/merlin-ci/contents/PR-WORKFLOW.md --jq .content | base64 -d`.
+
+After a clean `review-loop`, push the branch, open the pull request as a draft, and run the Codex rounds without asking. Do not mark it ready: report the link and the last Codex verdict, and the user marks it ready. Codex runs on GitHub, never as a local `codex` command.
