@@ -102,6 +102,7 @@ Decompose so that every rule has one owner.
 
 - Before you split work, list every rule that touches more than one part (rounding, naming, error format, shared constants, API shape). Decide each rule yourself. Then write it into every affected brief, or give all affected parts to one subagent.
 - Give each subagent a disjoint set of files and a self-contained brief: goal, files it owns, conventions it must follow, and how it proves success.
+- When the user's own words bear on a subagent's part, quote them verbatim in its brief, marked as the user's, next to your decomposition. Do not paraphrase them. Skip this where a skill fixes the dispatch prompt (`review-loop`) or an approved plan is the brief (`subagent-driven-development`).
 - If several subagents need the same facts, write them once to a file and pass the path. Do not repeat them in every prompt. If the steps already hand files to each other, add nothing.
 - Start only as many parallel subagents as there are independent parts. Extra subagents without a part of their own only add coordination traffic.
 - After the parts come back, make sure that the seams fit: read the interfaces between the parts and run the tests that cover them (see Tests). Do not accept "the subagents agreed" as proof.
