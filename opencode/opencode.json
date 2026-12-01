@@ -41,6 +41,11 @@
       "effect": "allow"
     },
     {
+      "action": "edit",
+      "resource": "~/.cache/checkouts/*",
+      "effect": "deny"
+    },
+    {
       "action": "read",
       "resource": "*.env",
       "effect": "deny"
@@ -67,16 +72,21 @@
     },
     {
       "action": "edit",
-      "resource": "*.env.*",
+      "resource": "*.env.local",
+      "effect": "deny"
+    },
+    {
+      "action": "edit",
+      "resource": "*.env.*.local",
+      "effect": "deny"
+    },
+    {
+      "action": "edit",
+      "resource": "*.env.production",
       "effect": "deny"
     },
     {
       "action": "read",
-      "resource": "*.example",
-      "effect": "allow"
-    },
-    {
-      "action": "edit",
       "resource": "*.example",
       "effect": "allow"
     },
