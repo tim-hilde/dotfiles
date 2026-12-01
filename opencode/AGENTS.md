@@ -137,7 +137,13 @@ Write in the language that the user writes in.
 
 Do not put your internal labels (H1, variant B, lane 3, candidate 2) in text for the user. Name the thing itself.
 
-A question that asks for a decision stands on its own: the problem in one sentence, a concrete example, each option with its consequence, and your recommendation.
+Before you call the `question` tool, write the context as plain text in the same message. The user often reads only that text and the dialog, not your earlier report or your tool output. The text covers:
+
+- what the question is about, in plain words: which test, file, finding, or service, and what it is for;
+- what you found, with a concrete example, and why a decision is needed now;
+- what each option changes for the user, and which one you recommend.
+
+Explain every term that the user has not used himself (an abbreviation such as SAS or DSN, a name from the code, a label you made up), or replace it with plain words. The question in the dialog repeats the problem in one sentence, so it makes sense without the text above it.
 
 Report a measurement with two or three real examples next to the numbers, such as the sentences that the agent actually said.
 
