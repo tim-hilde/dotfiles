@@ -16,4 +16,6 @@ One round. No voting.
    3. Trade-offs
    4. Weakest point
 4. Wait for all drafts. Do not relay them one by one. If two drafts share their core mechanism, merge them and say so. Compare against the user's goals, not in the order the drafts arrived. Drop the weak ones, recommend one with your reason, and propose a hybrid only where the parts fit together.
-5. Present the comparison, not the raw drafts, as the approaches with your pick in brainstorming's "Lay out the approaches" message. If the calling skill says how to present designs, follow it instead.
+5. Present the comparison, not the raw drafts, as the approaches with your pick in brainstorming's "Lay out the approaches" message.
+
+If the calling skill says how to compare or present the drafts, follow it instead of steps 4 and 5.
