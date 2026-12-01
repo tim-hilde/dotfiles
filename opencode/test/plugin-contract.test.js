@@ -9,7 +9,7 @@
 //   the CLI only once that server entry registered successfully.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync, mkdtempSync, existsSync } from "node:fs";
+import { readdirSync, readFileSync, mkdtempSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -146,7 +146,9 @@ const assertV2Definition = (value, label) => {
 
 const pluginDirs = readdirSync(pluginsDir, { withFileTypes: true })
   .filter((entry) => entry.isDirectory())
-  .map((entry) => entry.name);
+  .map((entry) => entry.name)
+  // plugins/tui/ only groups the TUI plugins that cli.json loads; the server skips folders without an entry.
+  .filter((dir) => ["index.js", "tui.js"].some((file) => existsSync(join(pluginsDir, dir, file))));
 
 for (const dir of pluginDirs) {
   test(`${dir}/ is a loadable OpenCode 2 plugin directory`, async () => {
@@ -158,5 +160,24 @@ for (const dir of pluginDirs) {
     if (existsSync(tuiPath)) {
       assertV2Definition((await import(tuiPath)).default, `${dir}/tui.js`);
     }
+  });
+}
+
+const configDir = join(pluginsDir, "..");
+const cliPlugins = JSON.parse(readFileSync(join(configDir, "cli.json"), "utf8")).plugins.filter((spec) =>
+  spec.startsWith("./"),
+);
+
+for (const spec of cliPlugins) {
+  test(`${spec} is a loadable OpenCode 2 TUI plugin`, () => {
+    const entry = ["tui.tsx", "tui.ts", "tui.js"]
+      .map((file) => join(configDir, spec, file))
+      .find((path) => existsSync(path));
+    assert.ok(entry, `${spec} needs a tui entry`);
+    assert.match(
+      readFileSync(entry, "utf8"),
+      /export default [\s\S]*?\bid: "[^"]+"/,
+      `${spec} must export a default with a string id`,
+    );
   });
 }
