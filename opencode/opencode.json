@@ -71,18 +71,38 @@
       "effect": "deny"
     },
     {
+      "action": "read",
+      "resource": "*.example",
+      "effect": "allow"
+    },
+    {
+      "action": "edit",
+      "resource": "*.example",
+      "effect": "allow"
+    },
+    {
       "action": "shell",
       "resource": "cat *.env",
-      "effect": "deny"
+      "effect": "ask"
     },
     {
       "action": "shell",
       "resource": "cat *.env.*",
-      "effect": "deny"
+      "effect": "ask"
     },
     {
       "action": "shell",
       "resource": "rm -rf *",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "rm -fr *",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "rm -Rf *",
       "effect": "ask"
     },
     {
@@ -92,7 +112,7 @@
     },
     {
       "action": "shell",
-      "resource": "chmod * 777",
+      "resource": "chmod *777 *",
       "effect": "ask"
     },
     {

@@ -77,7 +77,7 @@ One concise paragraph: what this changes for users/the system; any side effects,
 In einem Repo von Merlin-Digital-Solutions erstellst du den PR nach `PR-WORKFLOW.md` aus merlin-ci (`gh api repos/Merlin-Digital-Solutions/merlin-ci/contents/PR-WORKFLOW.md --jq .content | base64 -d`), nicht mit dem Befehl unten.
 
 ```bash
-gh pr create --base <target> --head $ARGUMENTS --title "<conventional-commit-title>" --body "<pr-beschreibung>"
+gh pr create --base <target> --head $ARGUMENTS --title "<conventional-commit-title>" --body-file <temp-datei-mit-pr-beschreibung>
 ```
 
 Anschließend den PR im Browser öffnen

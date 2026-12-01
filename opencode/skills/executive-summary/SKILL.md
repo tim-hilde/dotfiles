@@ -5,7 +5,7 @@ description: Writes a short executive summary and one typeset HTML page that exp
 
 # Executive Summary
 
-Before verification starts, explain the work so that the user can judge it without reading the code. The user reads it while `review-loop` runs and can still stop the approach. Do not wait for a reply: start `review-loop` right after.
+Before verification starts, explain the work so that the user can judge it without reading the code. The user reads it while `review-loop` runs and can still stop the approach. Do not wait for a reply: start `review-loop` right after. Skip this skill when the diff is trivial, or when you are a subagent working on one part of a larger task.
 
 Write in the user's language, for a reader who did not follow the session. Describe the current state of the code, not your intent.
 
