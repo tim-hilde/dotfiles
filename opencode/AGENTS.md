@@ -39,6 +39,8 @@ Before you implement:
 - If something is unclear, stop, name what is unclear, and ask.
 - When you ask, give the options and mark the one that you recommend. Ask with the `question` tool when it is available, not as a list in prose.
 
+Before you lay out approaches for a design that is more than a small change, use the `design-it-twice` skill, unless the user already picked the approach.
+
 Before you build something that a person sees or hears (a screen, a sentence the voice agent says, a message, a report), show it as it will be: the exact sentences in a sample dialog, a mockup or screenshot, or three sample outputs. Get the approval on that, not on a description of it.
 
 Before you build handling for a case, count how often the case occurs in real data (the production database, Langfuse, logs) and give the number. If the case is rare, say so and ask before you build.
