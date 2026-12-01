@@ -129,6 +129,41 @@
       "action": "websearch",
       "resource": "*",
       "effect": "allow"
+    },
+    {
+      "action": "skill",
+      "resource": "computer-use",
+      "effect": "deny"
+    },
+    {
+      "action": "skill",
+      "resource": "built-in-browser",
+      "effect": "deny"
+    },
+    {
+      "action": "skill",
+      "resource": "chrome-browser",
+      "effect": "deny"
+    },
+    {
+      "action": "skill",
+      "resource": "docs",
+      "effect": "deny"
+    },
+    {
+      "action": "skill",
+      "resource": "google-workspace",
+      "effect": "deny"
+    },
+    {
+      "action": "skill",
+      "resource": "morning",
+      "effect": "deny"
+    },
+    {
+      "action": "skill",
+      "resource": "import-memory",
+      "effect": "deny"
     }
   ],
   "compaction": {

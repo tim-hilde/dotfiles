@@ -1,6 +1,0 @@
-{
-  "model": "anthropic/claude-haiku-5-5",
-  "days": 30,
-  "concurrency": 20,
-  "maxSessions": 400
-}
