@@ -21,7 +21,7 @@ Zwei Modi. Der Aufruf-Prompt nennt den Modus explizit (`capture` oder `synthesiz
 - Collector: `scripts/commit-collector.sh` (relativ zu diesem Skill).
 - Belegskript: `scripts/evidence-collect.sh --since YYYY-MM-DD [--until YYYY-MM-DD]` (relativ zu diesem Skill) — schreibt wörtliche Zitate aus Commit-Texten, Projekt-Docs und gemergten PRs nach `_career-log/evidence/YYYY-MM.ndjson`. Deterministisch, ohne KI.
 - Belege: `_career-log/evidence/YYYY-MM.ndjson` (Monatsdateien; bestehende Zeilen werden nie geändert).
-- Integrationsbranch: Der Collector liest je Repo `origin/staging`, `origin/dev` oder `origin/main` (erster vorhandener), mit einem Fenster von 60 Tagen vor dem letzten verarbeiteten Commit (erster Lauf: 30 Tage); ohne origin-Branch: HEAD.
+- Integrationsbranch: Der Collector liest je Repo alle vorhandenen Integrationsbranches (`origin/staging`, `origin/dev`, `origin/main`; git zählt Commits mehrfach erreichbarer Branches nur einmal), mit einem Fenster von 60 Tagen vor dem letzten verarbeiteten Commit (erster Lauf: 30 Tage); ohne origin-Branch: HEAD.
 
 ## Capture-Modus (Tier 1)
 
@@ -38,7 +38,7 @@ angeboten.
 
 0. **Nur bei Start im Chat:** `run-capture.sh` erledigt Schritt 0 selbst und lässt ihn im Prompt weg ("Kein git fetch und kein evidence-collect.sh — das erledigt der Wrapper"). Startet Tim Capture im Chat, führst du vor Schritt 1 diese beiden Befehle aus:
    - Fetch-Schleife: `for r in /Users/tim/code/Merlin/*/; do [ -e "${r}.git" ] && git -C "$r" fetch --quiet; done` — ein Fehler bricht nicht ab.
-   - Belege: `bash <skill-dir>/scripts/evidence-collect.sh --since $(date -v-7d +%Y-%m-%d)`.
+   - Belege: `bash <skill-dir>/scripts/evidence-collect.sh --since $(date -v-60d +%Y-%m-%d)`.
 
 1. **Collect** (read-only):
    `bash <skill-dir>/scripts/commit-collector.sh > /Users/tim/Zettelkasten/_career-log/.merlin-collect.ndjson`
