@@ -120,56 +120,202 @@ type: career-log
 
 ## Synthesize-Modus (Tier 2)
 
-Ziel: aus den erfassten Monats-Logs CV-taugliche Themen-Cluster bauen und
-`_career-log/Merlin Tätigkeiten.md` aktualisieren.
+Ziel: aus Monatsnotizen, Belegen und Kontextkarte zwei Ergebnisdateien bauen, die im
+Erstscreening eines Recruiters überzeugen: kurze Punkte mit belegter Wirkung, nach
+Projekten geordnet, ohne Code-Namen. Zielbild ist ein Senior AI/LLM Engineer, der
+KI-Systeme von der Skizze bis zum Betrieb verantwortet. Sprache: Deutsch.
 
-### Lesevertrag
+- `/Users/tim/Zettelkasten/_career-log/Merlin Tätigkeiten.md`: alle Projekte, wird bei jeder Synthese komplett neu geschrieben.
+- `/Users/tim/Zettelkasten/_career-log/CV-Kandidaten.md`: Auswahl im Format von Tims Lebenslauf, zum Übertragen von Hand.
 
-- **Primärquelle sind `Rohdaten` + `Offene Deutung`** jedes Eintrags. Die tägliche
-  `Zusammenfassung` ist nur Einstiegshilfe — sie darf das Endergebnis nicht determinieren.
-- Alle Monats-Logs lesen (oder den vom Prompt genannten Zeitraum).
-- **Immer ABSOLUTE Pfade verwenden** (`/Users/tim/Zettelkasten/_career-log/*.md`), nie
+`Lebenslauf.md` und `Berufliche Projekte.md` werden nicht verändert.
+
+### Pfade
+
+- **Immer ABSOLUTE Pfade verwenden** (`/Users/tim/Zettelkasten/_career-log/…`), nie
   vault-relative Globs. Grund: ein relativer Glob `_career-log/*.md` löst gegen das
   Vault-Root `/Users/tim/Zettelkasten/*` auf und wird headless abgelehnt; der absolute
   Pfad fällt unter die `_career-log/**`-Allow-Regel.
-- Über Tage/Wochen/Monate hinweg nach **Thema/Kompetenz** clustern, nicht nach Tag.
+- **Nichts außerhalb von `_career-log/` lesen oder schreiben.** Auch nicht `Lebenslauf.md`
+  oder `Berufliche Projekte.md`: Sie liegen außerhalb der erlaubten Pfade. Rolle,
+  Reichweite und Zielrichtung stehen in `Kontext.md`; das Format steht unten vollständig.
+- Arbeitsordner: `/Users/tim/Zettelkasten/_career-log/drafts/` (Entwürfe, Digests) und
+  `/Users/tim/Zettelkasten/_career-log/archive/` (frühere Fassungen). Fehlen sie, mit `mkdir -p` anlegen.
 
-### Ausgabeformat (CV-Stil)
+### Eingaben
 
-Der Stil ist hier vollständig spezifiziert — **lies KEINE externe Vorlage** (z.B.
-`Berufliche Projekte.md`); die liegt außerhalb der erlaubten Pfade und wird headless
-abgelehnt. Konkretes Muster:
+Zeitraum: alle Monatsnotizen, oder der Zeitraum, den der Prompt nennt.
+
+1. **Monatsnotizen** `/Users/tim/Zettelkasten/_career-log/YYYY-MM Commit-Log.md`. Pro Einheit
+   Kompetenz, Stack, Zusammenfassung und Rohdaten. Die Zusammenfassung sagt, was fachlich
+   passiert ist; die Rohdaten-Subjects zeigen Scopes und PR-Nummern. Ältere Einheiten
+   haben noch **Impact** und **Offene Deutung**: Das sind höchstens Hinweise, worum es in
+   der Einheit ging, nie eine Quelle für eine Zahl oder eine Fußnote.
+2. **Belege pro Monat:** `bash <skill-dir>/scripts/evidence-join.sh --month YYYY-MM`
+   gibt pro Einheit eine NDJSON-Zeile `{month, day, repo, title, hashes, evidence}` aus
+   (`evidence` = Beleg-IDs, über Commit-Hashes verknüpft), am Ende eine Zeile
+   `{month, unlinked}` mit den Belegen des Monats ohne Einheit. Unverknüpfte Belege
+   gehören trotzdem zu Tims Arbeit (etwa ein PR, dessen Commits in einem anderen Monat
+   erfasst sind); ordne sie über Repo und Thema einem Vorhaben zu oder lass sie liegen.
+   Die Zitate zu den IDs holst du so:
+   `jq -c --argjson ids '["ev-…","ev-…"]' 'select(.id as $i | $ids | index($i))' /Users/tim/Zettelkasten/_career-log/evidence/*.ndjson`
+   Ein Beleg ist `{id, repo, kind, ref, date, commits, quote, …}`; `kind` ist `commit`
+   (Commit-Text), `pr` (Satz aus der PR-Beschreibung), `pr-title` (PR-Titel) oder `doc`
+   (Projektdokument). `evidence-join.sh` liefert bei PRs nur die neueste Fassung;
+   zitiere nur IDs aus seiner Ausgabe, eine veraltete Fassung lehnt `cv-lint.sh` ab.
+3. **Kontextkarte** `/Users/tim/Zettelkasten/_career-log/Kontext.md`: Rolle(n) mit
+   Zeitraum, Produkte, Reichweite, Verantwortungsumfang, Zielrichtung. Einzige Quelle für
+   Geschäftszahlen (Kommunen, Nutzer, Anrufe) und für Rollenwörter. Fehlt die Datei, läuft
+   die Synthese ohne Geschäftszahlen und Rollenwörter weiter; sag das im Abschlussbericht.
+
+### Gruppierung: Produkt → Vorhaben
+
+- Erst nach **Produkt**: Merlin-Spricht, Merlin-Schreibt, Dashboard, RIS-MVP,
+  Plattform/Infrastruktur (repo-übergreifend: CI, Deployment, Observability, Cluster).
+  Das Repo gibt das Produkt meist vor.
+- Darin nach **Vorhaben**, über Tage und Monate hinweg, nicht nach Tag. PR-Titel und
+  Commit-Scopes (`feat(krise): …`) helfen beim Bündeln. Ein Feature wie das
+  Krisentelefon ist ein Block, auch wenn es sich über Repos und Monate zieht.
+- Ein Projektblock in `Merlin Tätigkeiten.md` ist ein Vorhaben. Mehr als 15 Vorhaben:
+  kleine Vorhaben eines Produkts zu einem Block zusammenlegen.
+
+### Großer Zeitraum (über 2 Monate)
+
+Ein Kontext reicht dann nicht für alle Einheiten und Belege. Starte **einen Subagent pro
+Monat**, parallel. Jeder bekommt: den Monat, die absoluten Pfade, den
+`evidence-join.sh`-Befehl, die Abschnitte „Gruppierung“ und „Inhaltsregeln“ und das
+Digest-Format unten. Er schreibt
+`/Users/tim/Zettelkasten/_career-log/drafts/digest-YYYY-MM.md` und sonst nichts. Steht
+kein Subagent-Werkzeug zur Verfügung, schreibst du die Digests nacheinander selbst.
+
+Digest-Format (Zitate wörtlich, mit Rahmen; keine fertigen CV-Punkte):
 
 ```markdown
-# <Projekt-/Themen-Titel>
+# Digest 2026-11
 
-## <Rolle, z.B. Verantwortung für Architektur und Umsetzung>
-- <Aspekt>: <Aktiv-Verb + konkrete Tätigkeit + Wirkung>
-- <Aspekt>: <…>
-- Ergebnis: <messbarer/qualitativer Outcome>
+## Merlin-Spricht › Erkennung von Straßennamen
+- Was: Straßenliste für die Spracherkennung gekürzt und gegen eine Hold-out-Stimme gemessen
+- Stack: Python, LiveKit
+- ev-a1a1a1a1a1 (merlin-spricht, Commit 1a7e9eb, 2026-11-18): „Measured on 1238 streets: no list 75.4 %, shipped list 91.8 %“ — Benchmark Freiburg
+- ev-b2b2b2b2b2 (merlin-spricht, Commit 2c1a3a5, 2026-11-19): „Rosbach on the hold-out voice: whole catalog (A) 97.9 %“ — Hold-out-Messung Rosbach
 ```
 
-Referenz für den Ton (aus Tims bestehendem CV, hier eingebettet — nicht extern lesen):
+Danach liest du alle Digests, führst gleiche Vorhaben über die Monate zusammen und
+schreibst daraus die beiden Entwürfe. Bis 2 Monate arbeitest du direkt aus den Eingaben.
+
+### Inhaltsregeln
+
+- **Recruiter-Sprache:** `<Aspekt>: <Verb + Tätigkeit + Wirkung>`, fachlich statt technisch.
+  Schreib, was das System für Bürger und Verwaltung leistet, nicht wie die Funktion
+  heißt. Keine Code-Bezeichner, keine Backticks, kein internes Vokabular (Lage,
+  Recourse, ForwardTask und die übrige Jargonliste in `cv-lint.sh`). Interne Begriffe
+  übersetzen: „Krisenlage“ statt „Lage“.
+- **Punkte ohne Zahl sind erlaubt**, wenn sie Verantwortung, Architektur oder ein
+  ausgeliefertes Ergebnis zeigen. Ihre Fußnote zeigt dann auf einen `pr-title`- oder
+  Commit-Beleg. Architekturarbeit nicht weglassen, nur weil sie keine Zahl hat.
+- **Jede Zahl steht wörtlich in einem Fußnotenzitat des Punkts oder in `Kontext.md`.**
+  Dezimalkomma statt -punkt und Tausenderpunkt sind erlaubt, ebenso Runden auf eine ganze
+  Zahl; sonst nichts ändern, nichts ausrechnen.
+- **Eine Zahl behält ihren Rahmen** aus dem Zitat: „im Benchmark über 1.238 Straßen“, „im
+  Testset“, „in der Produktion vom … bis …“, Ort oder Kunde. Ein Benchmark-Wert erscheint
+  nie als Produktionswert.
+- **Keine Code-Umfangszahlen** (Zeilen, Dateien, Commits) als Wirkung.
+- **Rollenwörter** wie „eigenverantwortlich“, „geleitet“, „geführt“ oder „Lead“ nur, wenn
+  `Kontext.md` sie deckt. Sonst beschreibt die Rolle, was Tim getan hat
+  („Konzeption und Umsetzung“).
+- **Rauschen in Belegen wird nicht zitiert.** Das Belegskript bewertet nicht; es sammelt
+  jede Zeile mit Zahlenmuster. Kein Zitat für Testzählungen („42 passed“),
+  Versionsnummern, Konfigurations- und Timeout-Werte, Zwischenstände einer Messreihe, die
+  ein späterer Beleg überholt, oder Zahlen über fremde Systeme. Ein Beleg taugt, wenn er
+  ein Ergebnis, einen Umfang oder eine Wirkung von Tims Arbeit beschreibt.
+- Ein Punkt hat höchstens 220 Zeichen ohne Fußnotenmarker. Jeder Punkt, auch
+  `- Ergebnis:`, trägt mindestens eine Fußnote.
+
+**Fußnoten:** `[^<label>]: „<Zitat>“ — <Freitext> (<id>)`.
+- `<Zitat>` ist ein wörtlicher, zusammenhängender Ausschnitt aus `quote` des Belegs, in
+  der Originalsprache, ohne jede Änderung. Bei `Kontext.md` steht es wörtlich dort.
+- `<Freitext>` nennt die Quelle: Repo, `Commit <kurzhash>`, `PR #<n>` oder Dokumentpfad, Datum.
+- `<id>` ist die Beleg-ID (`ev-` + 10 Hex-Zeichen) oder `kontext`.
+- Labels sind je Datei eindeutig: `e1`, `e2`, … für Belege, `k1`, … für `Kontext.md`.
+  Die Fußnoten stehen gesammelt am Dateiende, jede Datei hat ihre eigenen.
+
+### Format Merlin Tätigkeiten
+
+Frontmatter, Titel `# Merlin — Tätigkeiten (CV-Synthese)`, dann höchstens 15 Blöcke
+`# <Projekt>` mit Rollenzeile `## <Rolle>`, je höchstens 6 Punkte plus `- Ergebnis:`.
+Blöcke nach Produkt geordnet, innerhalb eines Produkts das Wichtigste zuerst.
 
 ```markdown
-# End-to-End Entwicklung von RAG-Systemen
-## Verantwortung für Architektur und Umsetzung
-- Retrieval-Optimierung: Steigerung der Antwortpräzision durch hybride Suchstrategien, Re-Ranking und Advanced Prompting
-- MLOps & Observability: Etablierung von Evaluations-Pipelines und Tracing zur Qualitätssicherung im Produktivbetrieb
-- Ergebnis: Produktivsetzung eines internen Expertensystems mit signifikanter Reduktion von Recherchezeiten
+---
+Links: "[[Berufliche Zukunftsplanung]]"
+type: career-log
+---
+# Merlin — Tätigkeiten (CV-Synthese)
+
+# Merlin-Spricht: Erkennung von Straßennamen am Telefon
+## Konzeption, Messung und Umsetzung
+- Spracherkennung: Trefferquote für Straßennamen in Freiburg von 75,4 % auf 91,8 % gesteigert (Benchmark über 1.238 Straßen)[^e1]
+- Evaluation: Messung mit unbekannter Stimme eingeführt; in Rosbach 97,9 % Treffer mit vollständigem Straßenkatalog[^e2]
+- Ergebnis: Bürger nennen ihre Straße am Telefon, und der Assistent erkennt sie deutlich zuverlässiger[^e1]
+
+# Dashboard: Krisentelefon
+## Konzeption und Umsetzung
+- Wissensverwaltung: Dokumente und Websites lassen sich einer einzelnen Krisenlage oder allen Krisenlagen zuordnen[^e3]
+- Ergebnis: Krisentelefon als eigenes Produktprofil im Dashboard pflegbar[^e3]
+
+[^e1]: „Measured on 1238 streets: no list 75.4 %, shipped list 91.8 %“ — merlin-spricht, Commit 1a7e9eb, 2026-11-18 (ev-a1a1a1a1a1)
+[^e2]: „Rosbach on the hold-out voice: whole catalog (A) 97.9 %“ — merlin-spricht, Commit 2c1a3a5, 2026-11-19 (ev-b2b2b2b2b2)
+[^e3]: „feat(krise): documents and websites for only this Lage or for all Lagen“ — merlin-dashboard, PR #926 (ev-c3c3c3c3c3)
 ```
 
-Regeln:
-- Deutsch, actionable, Muster `Aspekt: Verb + Impact`, jeder Block endet mit `Ergebnis:`.
-- Jeder Cluster bekommt am Ende einen kleinen Quell-Verweis (Zeitraum + welche Repos/Logs),
-  damit die Herkunft nachvollziehbar bleibt, z.B.:
-  `> Quelle: _career-log/2026-05 … 2026-06, merlin-spricht/merlin-dashboard`
-- `_career-log/Merlin Tätigkeiten.md` ist die kuratierte Quelle der Wahrheit.
-  `Lebenslauf.md` wird NICHT automatisch verändert — Tim portiert manuell.
+### Format CV-Kandidaten
 
-### Schreiben
+Titel `# CV-Kandidaten (Stand YYYY-MM-DD)` mit dem heutigen Datum, dann:
+- `## Berufserfahrung: Merlin`: höchstens 4 Punkte für den Merlin-Eintrag im Lebenslauf, ohne `- Ergebnis:`.
+- 2–3 Abschnitte `## <Projekt>`: die stärksten Vorhaben für das Zielbild, jeweils mit
+  Rollenzeile (Fließtext, keine Überschrift), 3–4 Punkten `- <Aspekt>: …` und `- Ergebnis: …`.
+- `## Tech Stack`: eine Zeile, Stichworte nach Häufigkeit in den Stack-Feldern, getrennt
+  durch ` · `. Zählen:
+  `grep -h '^- \*\*Stack\*\*:' /Users/tim/Zettelkasten/_career-log/*Commit-Log.md | sed 's/^- \*\*Stack\*\*: //' | tr ',' '\n' | sed 's/^ *//; s/ *$//' | sort | uniq -c | sort -rn | head -20`
 
-- Ziel ist der absolute Pfad `/Users/tim/Zettelkasten/_career-log/Merlin Tätigkeiten.md`.
-  Der Unterordner `_career-log/` ist headless beschreibbar; der Vault-Root NICHT (opencode
-  prüft external_directory auf Verzeichnis-Ebene). Direkter Datei-Write mit ABSOLUTEM Pfad.
-- Bestehende Cluster aktualisieren statt zu duplizieren, wenn das Thema schon existiert.
+```markdown
+# CV-Kandidaten (Stand 2026-12-03)
+
+## Berufserfahrung: Merlin
+- Weiterentwicklung und Betrieb einer KI-Plattform für Kommunalverwaltungen, im Einsatz bei über 90 Kommunen[^k1]
+
+## Produktiver KI-Telefonassistent für Kommunalverwaltungen
+Verantwortung für Architektur, Zuverlässigkeit und Betrieb
+- Spracherkennung: Trefferquote für Straßennamen in Freiburg von 75,4 % auf 91,8 % gesteigert (Benchmark über 1.238 Straßen); in Rosbach 97,9 % mit vollständigem Straßenkatalog[^e1][^e2]
+- Krisentelefon: neues Produktprofil für Krisenlagen konzipiert und umgesetzt, vom Datenmodell über Dashboard und Wissensverwaltung bis zur Auswertung[^e3]
+- Ergebnis: Telefonassistent im Einsatz bei über 90 Kommunen[^k1]
+
+## Tech Stack
+Python · TypeScript · PostgreSQL · LiveKit · Langfuse
+
+[^e1]: „Measured on 1238 streets: no list 75.4 %, shipped list 91.8 %“ — merlin-spricht, Commit 1a7e9eb, 2026-11-18 (ev-a1a1a1a1a1)
+[^e2]: „Rosbach on the hold-out voice: whole catalog (A) 97.9 %“ — merlin-spricht, Commit 2c1a3a5, 2026-11-19 (ev-b2b2b2b2b2)
+[^e3]: „feat(krise): documents and websites for only this Lage or for all Lagen“ — merlin-dashboard, PR #926 (ev-c3c3c3c3c3)
+[^k1]: „im Einsatz bei über 90 Kommunen“ — Kontext.md (kontext)
+```
+
+### Ablauf
+
+1. **Entwürfe schreiben** (direkter Datei-Write, absoluter Pfad):
+   `/Users/tim/Zettelkasten/_career-log/drafts/Merlin Tätigkeiten.md` und
+   `/Users/tim/Zettelkasten/_career-log/drafts/CV-Kandidaten.md`.
+2. **Prüfen und korrigieren, bis beide Aufrufe mit Exit 0 enden:**
+   - `bash <skill-dir>/scripts/cv-lint.sh --profile taetigkeiten "/Users/tim/Zettelkasten/_career-log/drafts/Merlin Tätigkeiten.md"`
+   - `bash <skill-dir>/scripts/cv-lint.sh --profile kandidaten /Users/tim/Zettelkasten/_career-log/drafts/CV-Kandidaten.md`
+
+   Jeder Verstoß ist eine Zeile `<datei>:<zeile>: <regel>: <detail>`. Korrigieren heißt
+   umformulieren oder den richtigen Beleg zitieren, nie eine Zahl ohne Quelle stehen
+   lassen: Bei `number` die Zahl streichen oder den Beleg zitieren, der sie wörtlich
+   enthält; bei `jargon` oder `identifier` fachlich umschreiben (auch Fehlalarme wie „in
+   der Lage“); bei `footnote` das Zitat wörtlich aus dem Beleg kopieren. Exit 2 heißt
+   falscher Aufruf. Verlangt der Prompt nur einen Entwurf, endet der Lauf hier.
+3. **Alte Fassung archivieren**, falls vorhanden:
+   `mv "/Users/tim/Zettelkasten/_career-log/Merlin Tätigkeiten.md" "/Users/tim/Zettelkasten/_career-log/archive/Merlin Tätigkeiten $(date +%Y-%m-%d-%H%M).md"`
+4. **Entwürfe an ihren Platz verschieben:**
+   `mv "/Users/tim/Zettelkasten/_career-log/drafts/Merlin Tätigkeiten.md" "/Users/tim/Zettelkasten/_career-log/Merlin Tätigkeiten.md"`
+   und `mv /Users/tim/Zettelkasten/_career-log/drafts/CV-Kandidaten.md /Users/tim/Zettelkasten/_career-log/CV-Kandidaten.md`.

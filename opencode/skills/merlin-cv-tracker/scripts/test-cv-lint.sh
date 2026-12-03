@@ -130,5 +130,9 @@ block_file "$TMP/t7.md" "$TITLE" 1
 sed -i.bak 's/^- Betrieb: Plattform betrieben$/- Betrieb: a\n- Betrieb: b\n- Betrieb: c\n- Betrieb: d\n- Betrieb: e\n- Betrieb: f\n- Betrieb: g/' "$TMP/t7.md"
 expect_only "taetigkeiten block with 7 bullets" cap taetigkeiten "$TMP/t7.md"
 
+SKILL_BLOCK="$(awk '/^#+ Format CV-Kandidaten$/ {s=1; next} s && /^```/ {if (b) exit; b=1; next} b' "$SCRIPT_DIR/../SKILL.md")"
+if [[ -n "$SKILL_BLOCK" && "$SKILL_BLOCK" == "$SAMPLE" ]]; then ok "SKILL.md format example matches the fixture"
+else bad "SKILL.md format example matches the fixture" "$(diff <(printf '%s\n' "$SKILL_BLOCK") "$FIXTURES/cv-kandidaten-sample.md" || true)"; fi
+
 echo "PASS=$PASS FAIL=$FAIL"
 [[ $FAIL -eq 0 ]]
