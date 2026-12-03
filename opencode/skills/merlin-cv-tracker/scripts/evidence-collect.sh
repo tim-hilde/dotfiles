@@ -50,7 +50,8 @@ has_metric() {
 
 # Reads text on stdin, prints one quote per line: every sentence of an unwrapped
 # paragraph (hard-wrapped lines are joined; list items, table rows, headings and
-# quotes stay separate units) that matches a metric pattern.
+# quotes stay separate units) that matches a metric pattern. With perline=1 every
+# line is its own unit (GitHub renders single newlines in PR descriptions as breaks).
 SENTENCES_AWK='
 function trim(s) { gsub(/^[ \t]+/, "", s); gsub(/[ \t]+$/, "", s); return s }
 function flush(   s) {
@@ -61,17 +62,17 @@ function flush(   s) {
 {
   gsub(/\r/, "")
   if ($0 ~ /^[ \t]*$/) { flush(); next }
-  if ($0 ~ /^[ \t]*([-*+] |[0-9]+\. |\||#|>)/) flush()
+  if (perline || $0 ~ /^[ \t]*([-*+] |[0-9]+\. |\||#|>)/) flush()
   blk = (blk == "" ? trim($0) : blk " " trim($0))
 }
 END { flush() }
 '
 
-extract_quotes() {
+extract_quotes() { # [perline]
   local sentence
   while IFS= read -r sentence; do
     has_metric "$sentence" && printf '%s\n' "$sentence"
-  done < <(awk "$SENTENCES_AWK")
+  done < <(awk -v perline="${1:-0}" "$SENTENCES_AWK")
   return 0
 }
 
@@ -217,7 +218,7 @@ collect_prs() { # repo dir
       emit "$repo" pr-title "PR#$number" "$merged_at" "$month" "$hashes" "$title" "$pr_version" "$collected_at"
       while IFS= read -r quote; do
         emit "$repo" pr "PR#$number" "$merged_at" "$month" "$hashes" "$quote" "$pr_version" "$collected_at"
-      done < <(jq -j .body <<< "$pr" | extract_quotes)
+      done < <(jq -j .body <<< "$pr" | extract_quotes 1)
     done < <(jq -c --arg login "$MERLIN_GH_LOGIN" --arg since "$since" --arg until "$until" "$PR_SELECT_JQ" <<< "$page")
     cursor="$(jq -r --arg since "$since" "$PR_NEXT_JQ" <<< "$page")"
     [[ -n "$cursor" ]] || break

@@ -166,11 +166,11 @@ set -e
 PE="$PR_VAULT/_career-log/evidence/2026-11.ndjson"
 PD="$PR_VAULT/_career-log/evidence/2026-12.ndjson"
 P() { jq -r "$1" "$PE"; }
-PRQ="Street recognition rises from 75.4 % to 91.8 % No numbers here"
+PRQ="Street recognition rises from 75.4 % to 91.8 %"
 check "failing gh repo gives exit 1" "$RC" "1"
 contains "stderr names the failing repo" "$(cat "$TMP/pr-stderr")" "bad"
 contains "stderr has an info line for the foreign owner" "$(cat "$TMP/pr-stderr")" "foreign"
-check "pr body is one pr record: wrapped lines joined, no CR" "$(P 'select(.kind=="pr" and .ref=="PR#12") | .quote')" "$PRQ"
+check "pr body line is its own pr record, no CR, next line not joined" "$(P 'select(.kind=="pr" and .ref=="PR#12") | .quote')" "$PRQ"
 check "pr title is a pr-title record" "$(P 'select(.kind=="pr-title" and .ref=="PR#12") | .quote')" "Add street lookup"
 check "pr record carries all commit oids and the merge oid" \
   "$(P 'select(.kind=="pr" and .ref=="PR#12") | .commits | join(",")')" \
@@ -202,6 +202,16 @@ PV2="$(printf 'Add street lookup\nStreet recognition rises from 75.4 %% to 91.8 
 check "changed body adds title and body records" "$OUT7" "evidence: 2 new"
 check "old pr records stay" "$(P 'select(.pr_version=="'"$PV1"'") | .kind' | sort | tr '\n' ' ')" "pr pr-title "
 check "new pr records carry the new pr_version" "$(P 'select(.pr_version=="'"$PV2"'") | .kind' | sort | tr '\n' ' ')" "pr pr-title "
+
+W="$TMP/repos5"; V5="$TMP/vault5"; mkdir -p "$W/wrap" "$V5/_career-log"
+git -C "$W/wrap" init -q -b main
+git -C "$W/wrap" config user.name "Tim Hildebrandt"
+git -C "$W/wrap" config user.email "tim@example.com"
+GIT_AUTHOR_DATE="2026-11-10T10:00:00+01:00" GIT_COMMITTER_DATE="2026-11-10T10:00:00+01:00" \
+  git -C "$W/wrap" commit -q --allow-empty -m "$(printf 'fix: same text\n\nStreet recognition rises from 75.4 %% to 91.8 %%\nNo numbers here\n')"
+MERLIN_REPO_BASE="$W" MERLIN_VAULT="$V5" MERLIN_GH_ORG= "$COLLECT" --since 2026-11-01 >/dev/null
+check "commit body with the same two lines still joins them" \
+  "$(jq -r '.quote' "$V5/_career-log/evidence/2026-11.ndjson")" "Street recognition rises from 75.4 % to 91.8 % No numbers here"
 
 echo; echo "PASS=$PASS FAIL=$FAIL"
 [[ "$FAIL" -eq 0 ]]
