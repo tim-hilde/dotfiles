@@ -183,17 +183,17 @@ PR_NEXT_JQ='
   then $p.pageInfo.endCursor else empty end'
 
 gh_graphql() { # owner name cursor
-  local args=(-f "query=$PR_QUERY" -f "owner=$1" -f "name=$2") attempt
+  local args=(-f "query=$PR_QUERY" -f "owner=$1" -f "name=$2") attempt out
   [[ -n "$3" ]] && args+=(-f "cursor=$3")
   for attempt in 1 2; do
-    gh api graphql "${args[@]}" && return 0
+    out="$(gh api graphql "${args[@]}")" && { printf '%s\n' "$out"; return 0; }
     (( attempt == 1 )) && sleep 5
   done
   return 1
 }
 
 collect_prs() { # repo dir
-  local repo="$1" d="$2" url owner name cursor="" page pr number title month merged_at hashes pr_version quote
+  local repo="$1" d="$2" url owner name cursor="" page selected pr number title month merged_at hashes pr_version quote
   url="$(git -C "$d" remote get-url origin 2>/dev/null)" || { echo "merlin-cv-tracker: $repo has no origin remote, skipping pull requests" >&2; return 0; }
   url="${url%/}"; url="${url%.git}"
   if [[ "$url" =~ ^git@github\.com:([^/]+)/([^/]+)$ || "$url" =~ ^https://github\.com/([^/]+)/([^/]+)$ ]]; then
@@ -208,7 +208,9 @@ collect_prs() { # repo dir
   while :; do
     page="$(gh_graphql "$owner" "$name" "$cursor")" || return 1
     jq -e '.data.repository.pullRequests.nodes' >/dev/null <<< "$page" || return 1
+    selected="$(jq -c --arg login "$MERLIN_GH_LOGIN" --arg since "$since" --arg until "$until" "$PR_SELECT_JQ" <<< "$page")" || return 1
     while IFS= read -r pr; do
+      [[ -n "$pr" ]] || continue
       number="$(jq -r .number <<< "$pr")"
       title="$(jq -r .title <<< "$pr")"
       month="$(jq -r .month <<< "$pr")"
@@ -219,8 +221,8 @@ collect_prs() { # repo dir
       while IFS= read -r quote; do
         emit "$repo" pr "PR#$number" "$merged_at" "$month" "$hashes" "$quote" "$pr_version" "$collected_at"
       done < <(jq -j .body <<< "$pr" | extract_quotes 1)
-    done < <(jq -c --arg login "$MERLIN_GH_LOGIN" --arg since "$since" --arg until "$until" "$PR_SELECT_JQ" <<< "$page")
-    cursor="$(jq -r --arg since "$since" "$PR_NEXT_JQ" <<< "$page")"
+    done <<< "$selected"
+    cursor="$(jq -r --arg since "$since" "$PR_NEXT_JQ" <<< "$page")" || return 1
     [[ -n "$cursor" ]] || break
   done
 }
