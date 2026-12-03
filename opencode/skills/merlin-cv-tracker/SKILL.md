@@ -19,6 +19,9 @@ Zwei Modi. Der Aufruf-Prompt nennt den Modus explizit (`capture` oder `synthesiz
 - State: `_career-log/.merlin-cv-tracker-state.json` (vom Collector verwaltet — NIE manuell editieren).
 - Tier-2-Notiz: `_career-log/Merlin Tätigkeiten.md` (im erlaubten Unterordner, nicht im Vault-Root).
 - Collector: `scripts/commit-collector.sh` (relativ zu diesem Skill).
+- Belegskript: `scripts/evidence-collect.sh --since YYYY-MM-DD [--until YYYY-MM-DD]` (relativ zu diesem Skill) — schreibt wörtliche Zitate aus Commit-Texten, Projekt-Docs und gemergten PRs nach `_career-log/evidence/YYYY-MM.ndjson`. Deterministisch, ohne KI.
+- Belege: `_career-log/evidence/YYYY-MM.ndjson` (Monatsdateien; bestehende Zeilen werden nie geändert).
+- Integrationsbranch: Der Collector liest je Repo `origin/staging`, `origin/dev` oder `origin/main` (erster vorhandener), mit einem 14-Tage-Fenster.
 
 ## Capture-Modus (Tier 1)
 
@@ -32,6 +35,10 @@ bleibt der State unverändert und dieselben Commits werden beim nächsten Lauf e
 angeboten.
 
 ### Ablauf
+
+0. **Nur bei Start im Chat:** `run-capture.sh` erledigt Schritt 0 selbst und lässt ihn im Prompt weg ("Kein git fetch und kein evidence-collect.sh — das erledigt der Wrapper"). Startet Tim Capture im Chat, führst du vor Schritt 1 diese beiden Befehle aus:
+   - Fetch-Schleife: `for r in /Users/tim/code/Merlin/*/; do [ -e "${r}.git" ] && git -C "$r" fetch --quiet; done` — ein Fehler bricht nicht ab.
+   - Belege: `bash <skill-dir>/scripts/evidence-collect.sh --since $(date -v-7d +%Y-%m-%d)`.
 
 1. **Collect** (read-only):
    `bash <skill-dir>/scripts/commit-collector.sh > /Users/tim/Zettelkasten/_career-log/.merlin-collect.ndjson`
@@ -74,14 +81,14 @@ angeboten.
 
 ### Schema-Vertrag (Pflichtfelder pro Einheit)
 
+Gilt für neue Einheiten. Alte Einträge bleiben, wie sie sind — nicht umschreiben. Pflichtfelder neuer Einheiten: **Kompetenz**, **Stack**, **Zusammenfassung**, **Rohdaten**. **Impact** und **Offene Deutung** entfallen.
+
 ```markdown
 ## <ISO-Datum des jüngsten Commits der Einheit>
 ### <Thema> (<repo>)
 - **Kompetenz**: <z.B. Observability, Security, Testing, Frontend-Architektur>
 - **Stack**: <z.B. Python, TypeScript, Langfuse, Docker>
 - **Zusammenfassung**: <1 Satz, was fachlich passiert ist>
-- **Impact**: <geschätzt, ehrlich; "(geschätzt) …" oder weglassen wenn nicht ableitbar>
-- **Offene Deutung**: <alternative Lesart(en) für spätere Synthese>
 > Rohdaten (nicht editieren) — <n> Commits<, PR #… falls aus Subject erkennbar>:
 > - `<repo>` `<short-hash>` <ISO-Datum> — <subject> [<branch|PR falls bekannt>] (<stat-kurzform>)
 > - …
@@ -92,7 +99,7 @@ Regeln:
   des `hash`-Felds. `stat`-Feld als Kurzform übernehmen.
 - PR-/Branch-Kontext nur eintragen, wenn aus einem Merge-Subject oder Branch-Präfix
   ableitbar; sonst weglassen — nicht erfinden.
-- **Impact niemals erfinden.** Im Zweifel weglassen.
+- Keine Zahl erfinden: Zahlen stehen nur in den Rohdaten oder den Belegen, nie in Kompetenz, Stack oder Zusammenfassung.
 - Keine Kommentare/Narration außerhalb des Schemas.
 
 ### Monatsnotiz-Header (beim ersten Anlegen)
