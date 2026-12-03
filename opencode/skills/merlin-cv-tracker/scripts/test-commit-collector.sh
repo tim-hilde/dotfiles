@@ -190,6 +190,22 @@ contains "origin/dev is used when it is the only integration ref" "$OUT9" 'feat:
 check "origin/dev: checked-out branch is not collected" "$(echo "$OUT9" | grep -c 'wip y' || true)" "0"
 rm -rf "$TMP9"
 
+# A stale origin/dev must not hide a newer origin/main: both are read.
+TMP11="$(mktemp -d)"; mkdir -p "$TMP11/vault/_career-log"
+mk_repo "$TMP11/repos/s"
+git -C "$TMP11/repos/s" commit -q --allow-empty -m "feat: old on dev"
+git -C "$TMP11/repos/s" update-ref refs/remotes/origin/dev HEAD
+git -C "$TMP11/repos/s" commit -q --allow-empty -m "feat: new on main"
+git -C "$TMP11/repos/s" update-ref refs/remotes/origin/main HEAD
+git -C "$TMP11/repos/s" checkout -q -b feat/z
+git -C "$TMP11/repos/s" commit -q --allow-empty -m "feat: wip z"
+OUT11="$(MERLIN_REPO_BASE="$TMP11/repos" MERLIN_VAULT="$TMP11/vault" MERLIN_AUTHOR="Tim" "$COLLECTOR")"
+contains "commit only on origin/main is collected next to a stale origin/dev" "$OUT11" 'feat: new on main'
+contains "commit on origin/dev is still collected" "$OUT11" 'feat: old on dev'
+check "commit reachable from both refs appears once" "$(echo "$OUT11" | grep -c 'feat: old on dev' || true)" "1"
+check "stale dev + main: checked-out branch is not collected" "$(echo "$OUT11" | grep -c 'wip z' || true)" "0"
+rm -rf "$TMP11"
+
 # The since window is backdated 60 days from last_processed_at: a commit from 50 days
 # before it, not in processed_hashes, is still found; one from 70 days before is not.
 TMP10="$(mktemp -d)"; mkdir -p "$TMP10/vault/_career-log"

@@ -114,8 +114,30 @@ contains "stdout still reports the count" "$OUT5" "evidence: 1 new"
 set +e; MERLIN_REPO_BASE="$B" MERLIN_VAULT="$V3" "$COLLECT" >/dev/null 2>&1; RC=$?; set -e
 check "missing --since is a usage error" "$RC" "2"
 
+G="$TMP/repos6"; V6="$TMP/vault6"; mkdir -p "$G/split" "$V6/_career-log"
+git -C "$G/split" init -q -b main
+git -C "$G/split" config user.name "Tim Hildebrandt"
+git -C "$G/split" config user.email "tim@example.com"
+GIT_AUTHOR_DATE="2026-11-08T10:00:00+01:00" GIT_COMMITTER_DATE="2026-11-08T10:00:00+01:00" \
+  git -C "$G/split" commit -q --allow-empty -m "$(printf 'perf: on dev\n\nCut errors by 10 %%\n')"
+git -C "$G/split" update-ref refs/remotes/origin/dev HEAD
+GIT_AUTHOR_DATE="2026-11-09T10:00:00+01:00" GIT_COMMITTER_DATE="2026-11-09T10:00:00+01:00" \
+  git -C "$G/split" commit -q --allow-empty -m "$(printf 'perf: on main\n\nCut errors by 20 %%\n')"
+git -C "$G/split" update-ref refs/remotes/origin/main HEAD
+git -C "$G/split" checkout -q -b feat/q
+GIT_AUTHOR_DATE="2026-11-11T10:00:00+01:00" GIT_COMMITTER_DATE="2026-11-11T10:00:00+01:00" \
+  git -C "$G/split" commit -q --allow-empty -m "$(printf 'perf: wip\n\nCut errors by 30 %%\n')"
+MERLIN_REPO_BASE="$G" MERLIN_VAULT="$V6" MERLIN_GH_ORG= "$COLLECT" --since 2026-11-01 >/dev/null
+QS="$(jq -r .quote "$V6/_career-log/evidence/2026-11.ndjson" | sort | tr '\n' ',')"
+check "quote from origin/main is collected next to a stale origin/dev" "$QS" "Cut errors by 10 %,Cut errors by 20 %,"
+
+set +e; MERLIN_REPO_BASE="$B" MERLIN_VAULT="$V3" "$COLLECT" --since >/dev/null 2>&1; RC=$?; set -e
+check "--since without a value is a usage error" "$RC" "2"
+set +e; MERLIN_REPO_BASE="$B" MERLIN_VAULT="$V3" "$COLLECT" --since 2026-11-01 --until >/dev/null 2>&1; RC=$?; set -e
+check "--until without a value is a usage error" "$RC" "2"
+
 PR_BASE="$TMP/repos4"; PR_VAULT="$TMP/vault4"; FX="$TMP/fx"; mkdir -p "$TMP/bin" "$FX" "$PR_VAULT/_career-log"
-for name in good plain foreign bad flaky broken; do
+for name in good plain foreign bad flaky broken release; do
   mkdir -p "$PR_BASE/$name"
   git -C "$PR_BASE/$name" init -q -b main
   git -C "$PR_BASE/$name" config user.name "Tim Hildebrandt"
@@ -129,6 +151,7 @@ git -C "$PR_BASE/foreign" remote add origin git@github.com:someone-else/foreign.
 git -C "$PR_BASE/bad" remote add origin git@github.com:Merlin-Digital-Solutions/bad.git
 git -C "$PR_BASE/flaky" remote add origin git@github.com:Merlin-Digital-Solutions/flaky.git
 git -C "$PR_BASE/broken" remote add origin git@github.com:Merlin-Digital-Solutions/broken.git
+git -C "$PR_BASE/release" remote add origin git@github.com:Merlin-Digital-Solutions/release.git
 
 cat > "$TMP/bin/gh" <<'FAKE'
 #!/usr/bin/env bash
@@ -172,6 +195,15 @@ cat > "$FX/broken.first.json" <<'JSON'
 ],"pageInfo":{"hasNextPage":false,"endCursor":null}}}}}
 JSON
 
+cat > "$FX/release.first.json" <<'JSON'
+{"data":{"repository":{"pullRequests":{"nodes":[
+ {"number":40,"title":"Release staging","body":"Errors fell by 40 %","headRefName":"staging","mergedAt":"2026-11-12T09:00:00Z","updatedAt":"2026-11-12T09:00:00Z","author":{"login":"tim-hilde"},"mergeCommit":null,"commits":{"nodes":[]}},
+ {"number":41,"title":"Release dev","body":"Errors fell by 41 %","headRefName":"dev","mergedAt":"2026-11-12T09:00:00Z","updatedAt":"2026-11-12T09:00:00Z","author":{"login":"tim-hilde"},"mergeCommit":null,"commits":{"nodes":[]}},
+ {"number":42,"title":"Release main","body":"Errors fell by 42 %","headRefName":"main","mergedAt":"2026-11-12T09:00:00Z","updatedAt":"2026-11-12T09:00:00Z","author":{"login":"tim-hilde"},"mergeCommit":null,"commits":{"nodes":[]}},
+ {"number":43,"title":"Feature work","body":"Errors fell by 43 %","headRefName":"feat/x","mergedAt":"2026-11-12T09:00:00Z","updatedAt":"2026-11-12T09:00:00Z","author":{"login":"tim-hilde"},"mergeCommit":null,"commits":{"nodes":[]}}
+],"pageInfo":{"hasNextPage":false,"endCursor":null}}}}}
+JSON
+
 GH_CALLS="$TMP/gh-calls"; : > "$GH_CALLS"
 run_pr() {
   PATH="$TMP/bin:$PATH" GH_CALLS="$GH_CALLS" GH_FIXTURES="$FX" MERLIN_REPO_BASE="$PR_BASE" MERLIN_VAULT="$PR_VAULT" \
@@ -207,7 +239,8 @@ check "pr id includes pr_version" "$(P 'select(.repo=="good" and .kind=="pr") | 
 check "pr by someone else is no record" "$(P '.ref' | grep -c 'PR#14' || true)" "0"
 check "pr outside the range is no record" "$(P '.ref' | grep -c 'PR#13' || true)" "0"
 check "merge at 23:30 UTC lands in the next local month" "$(jq -r 'select(.ref=="PR#15") | .kind + " " + (.commits|join(","))' "$PD")" "pr-title c300000000000000000000000000000000000003"
-check "stdout counts new records" "$OUT6" "evidence: 5 new"
+check "release prs from staging, dev and main yield no records, a feature pr does" "$(P 'select(.repo=="release") | .ref + " " + .kind' | sort | tr '\n' ',')" "PR#43 pr,PR#43 pr-title,"
+check "stdout counts new records" "$OUT6" "evidence: 7 new"
 
 check "only api graphql calls" "$(grep -vc '^api graphql ' "$GH_CALLS" || true)" "0"
 check "good is queried twice" "$(grep -c 'name=good ' "$GH_CALLS")" "2"

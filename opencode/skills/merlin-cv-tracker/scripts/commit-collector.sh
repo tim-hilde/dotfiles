@@ -48,6 +48,8 @@ process_repo() {
     since="$BOOTSTRAP_SINCE"
   fi
 
+  local refs; mapfile -t refs < <(integration_refs "$d")
+
   local hash iso subject stat
   while IFS=$'\x1f' read -r hash iso subject || [[ -n "$hash" ]]; do
     [[ -z "$hash" ]] && continue
@@ -60,7 +62,7 @@ process_repo() {
     jq -c -n --arg repo "$repo" --arg hash "$hash" --arg date "$iso" --arg subject "$subject" --arg stat "$stat" \
       '{repo:$repo, hash:$hash, date:$date, subject:$subject, stat:$stat}'
   done < <(git -C "$d" log --no-merges --author="$MERLIN_AUTHOR" \
-             --since="$since" --pretty=format:'%H%x1f%cI%x1f%s' "$(integration_ref "$d")" --)
+             --since="$since" --pretty=format:'%H%x1f%cI%x1f%s' "${refs[@]}" --)
 }
 
 collect_all() {

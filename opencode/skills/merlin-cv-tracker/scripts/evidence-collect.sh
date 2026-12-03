@@ -20,8 +20,8 @@ usage() { echo "usage: evidence-collect.sh --since YYYY-MM-DD [--until YYYY-MM-D
 since=""; until=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --since) since="${2:-}"; shift 2 ;;
-    --until) until="${2:-}"; shift 2 ;;
+    --since) since="${2:-}"; shift 2 || usage ;;
+    --until) until="${2:-}"; shift 2 || usage ;;
     *) usage ;;
   esac
 done
@@ -106,11 +106,11 @@ DOC_PATH_RE='^docs/(.*/)?(research|specs|evals|eval|adr|decisions)/.+|(^|/)CHANG
 US=$'\x1f'
 
 collect_commits() { # repo dir
-  local repo="$1" d="$2" ref listing rec hash iso month msg quote
-  ref="$(integration_ref "$d")"
+  local repo="$1" d="$2" refs listing rec hash iso month msg quote
+  mapfile -t refs < <(integration_refs "$d")
   listing="$(mktemp)"
   git -C "$d" log --no-merges --author="$MERLIN_AUTHOR" "${git_range[@]}" -z \
-    --date=format-local:%Y-%m --pretty=format:"%H%x1f%cI%x1f%cd%x1f%B" "$ref" -- > "$listing" || { rm -f "$listing"; return 1; }
+    --date=format-local:%Y-%m --pretty=format:"%H%x1f%cI%x1f%cd%x1f%B" "${refs[@]}" -- > "$listing" || { rm -f "$listing"; return 1; }
   while IFS= read -r -d '' rec || [[ -n "$rec" ]]; do
     hash="${rec%%"$US"*}"; rec="${rec#*"$US"}"
     iso="${rec%%"$US"*}"; rec="${rec#*"$US"}"
@@ -123,12 +123,12 @@ collect_commits() { # repo dir
 }
 
 collect_docs() { # repo dir
-  local repo="$1" d="$2" ref listing line hash iso month path content quote
+  local repo="$1" d="$2" refs listing line hash iso month path content quote
   local -A newest=()
-  ref="$(integration_ref "$d")"
+  mapfile -t refs < <(integration_refs "$d")
   listing="$(mktemp)"
   git -C "$d" -c core.quotepath=off log --no-merges --author="$MERLIN_AUTHOR" "${git_range[@]}" \
-    --diff-filter=AM --name-only --date=format-local:%Y-%m --pretty=format:$'\x01%H\x1f%cI\x1f%cd' "$ref" -- > "$listing" || { rm -f "$listing"; return 1; }
+    --diff-filter=AM --name-only --date=format-local:%Y-%m --pretty=format:$'\x01%H\x1f%cI\x1f%cd' "${refs[@]}" -- > "$listing" || { rm -f "$listing"; return 1; }
   while IFS= read -r line; do
     if [[ "$line" == $'\x01'* ]]; then
       line="${line#$'\x01'}"
@@ -158,13 +158,14 @@ collect_docs() { # repo dir
   done
 }
 
-PR_QUERY='query($owner:String!,$name:String!,$cursor:String){repository(owner:$owner,name:$name){pullRequests(states:MERGED,orderBy:{field:UPDATED_AT,direction:DESC},first:50,after:$cursor){nodes{number title body mergedAt updatedAt author{login} mergeCommit{oid} commits(first:100){nodes{commit{oid}}}} pageInfo{hasNextPage endCursor}}}}'
+PR_QUERY='query($owner:String!,$name:String!,$cursor:String){repository(owner:$owner,name:$name){pullRequests(states:MERGED,orderBy:{field:UPDATED_AT,direction:DESC},first:50,after:$cursor){nodes{number title body headRefName mergedAt updatedAt author{login} mergeCommit{oid} commits(first:100){nodes{commit{oid}}}} pageInfo{hasNextPage endCursor}}}}'
 
 # jq programs below compare local calendar days, so --since/--until and the
 # month of a record follow the machine's time zone like the git log range does.
 PR_SELECT_JQ='
 .data.repository.pullRequests.nodes[]
 | select(.author.login == $login and .mergedAt != null)
+| select(.headRefName | IN("staging", "dev", "main") | not)
 | (.mergedAt | fromdateiso8601 | localtime) as $t
 | ($t | strftime("%Y-%m-%d")) as $day
 | select($day >= $since and ($until == "" or $day <= $until))
