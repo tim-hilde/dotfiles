@@ -27,13 +27,10 @@ evidence_json() { if ((${#evidence_files[@]})); then cat "${evidence_files[@]}";
 
 JQ_PROGRAM="$(cat <<'JQ'
 def local_month:
-  if test("^\\d{4}-\\d{2}-\\d{2}$") then .[:7]
-  else
-    capture("^(?<t>\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2})(?<z>Z|[+-]\\d{2}:\\d{2})$") as $c
-    | (if $c.z == "Z" then 0
-       else (($c.z[1:3] | tonumber) * 3600 + ($c.z[4:6] | tonumber) * 60) * (if $c.z[:1] == "-" then -1 else 1 end) end) as $offset
-    | ((($c.t + "Z") | fromdateiso8601) - $offset) | localtime | strftime("%Y-%m")
-  end;
+  capture("^(?<t>\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2})(?<z>Z|[+-]\\d{2}:\\d{2})$") as $c
+  | (if $c.z == "Z" then 0
+     else (($c.z[1:3] | tonumber) * 3600 + ($c.z[4:6] | tonumber) * 60) * (if $c.z[:1] == "-" then -1 else 1 end) end) as $offset
+  | ((($c.t + "Z") | fromdateiso8601) - $offset) | localtime | strftime("%Y-%m");
 
 def raw_line: "^> - `(?<r>[^`]+)` `(?<h>[0-9a-f]{7,})` ";
 

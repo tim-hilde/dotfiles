@@ -50,10 +50,10 @@ cat > "$LOG/evidence/2026-11.ndjson" <<'EOF'
 {"id":"ev-1111111111","repo":"merlin-schreibt","kind":"commit","ref":"aaaaaaa","date":"2026-11-02T10:00:00+01:00","commits":["aaaaaaa1111111111111111111111111111111111"],"quote":"q1","quote_sha":"x"}
 {"id":"ev-2222222222","repo":"merlin-dashboard","kind":"pr","ref":"PR#9","date":"2026-11-05T09:00:00Z","commits":["ccccccc2222222222222222222222222222222222"],"quote":"q2 new","quote_sha":"x","pr_version":"v2","collected_at":"2026-12-03T10:00:00Z"}
 {"id":"ev-3333333333","repo":"merlin-dashboard","kind":"pr","ref":"PR#9","date":"2026-11-05T09:00:00Z","commits":["ccccccc2222222222222222222222222222222222"],"quote":"q2 old","quote_sha":"x","pr_version":"v1","collected_at":"2026-12-01T10:00:00Z"}
-{"id":"ev-4444444444","repo":"merlin-dashboard","kind":"commit","ref":"9999999","date":"2026-11-20","commits":["9999999444444444444444444444444444444444"],"quote":"q4","quote_sha":"x"}
-{"id":"ev-5555555555","repo":"merlin-dashboard","kind":"commit","ref":"aaaaaaa","date":"2026-11-02","commits":["aaaaaaa5555555555555555555555555555555555"],"quote":"q5 same short hash, other repo","quote_sha":"x"}
-{"id":"ev-7777777777","repo":"merlin-spricht","kind":"commit","ref":"fffffff","date":"2026-11-05","commits":["fffffff7777777777777777777777777777777777"],"quote":"q7","quote_sha":"x"}
-{"id":"ev-8888888888","repo":"merlin-dashboard","kind":"commit","ref":"1234567","date":"2026-11-05","commits":["12345678888888888888888888888888888888888"],"quote":"q8","quote_sha":"x"}
+{"id":"ev-4444444444","repo":"merlin-dashboard","kind":"commit","ref":"9999999","date":"2026-11-20T10:00:00+01:00","commits":["9999999444444444444444444444444444444444"],"quote":"q4","quote_sha":"x"}
+{"id":"ev-5555555555","repo":"merlin-dashboard","kind":"commit","ref":"aaaaaaa","date":"2026-11-02T10:00:00+01:00","commits":["aaaaaaa5555555555555555555555555555555555"],"quote":"q5 same short hash, other repo","quote_sha":"x"}
+{"id":"ev-7777777777","repo":"merlin-spricht","kind":"commit","ref":"fffffff","date":"2026-11-05T10:00:00+01:00","commits":["fffffff7777777777777777777777777777777777"],"quote":"q7","quote_sha":"x"}
+{"id":"ev-8888888888","repo":"merlin-dashboard","kind":"commit","ref":"1234567","date":"2026-11-05T10:00:00+01:00","commits":["12345678888888888888888888888888888888888"],"quote":"q8","quote_sha":"x"}
 EOF
 cat > "$LOG/evidence/2026-12.ndjson" <<'EOF'
 {"id":"ev-6666666666","repo":"merlin-schreibt","kind":"pr","ref":"PR#3","date":"2026-12-01T08:00:00Z","commits":["bbbbbbb6666666666666666666666666666666666"],"quote":"q6 PR merged in December, commit in a November unit","quote_sha":"x","pr_version":"v1","collected_at":"2026-12-03T10:00:00Z"}
