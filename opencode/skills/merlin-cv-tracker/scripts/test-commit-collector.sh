@@ -136,5 +136,27 @@ SUBJECTS="$(printf '%s\n' "$OUTC" | jq -r .subject | tr '\n' ',')"
 check "cross-repo time order" "$SUBJECTS" "r1 day1,r2 day2,r1 day3,r2 day4,"
 rm -rf "$TMP5"
 
+# A batch larger than ARG_MAX (~1 MB on macOS) must confirm. A capture after a long gap
+# (5,887 commits, 1.5 MB) failed with "Argument list too long".
+TMP6="$(mktemp -d)"; mkdir -p "$TMP6/_career-log"
+BIG="$(awk 'BEGIN { s = sprintf("%250s", ""); gsub(/ /, "x", s); for (i = 1; i <= 6000; i++) printf "{\"repo\":\"big\",\"hash\":\"%040x\",\"date\":\"2026-05-01T10:00:00+02:00\",\"subject\":\"%s\",\"stat\":\"\"}\n", i, s }')"
+check "test batch exceeds 1 MB" "$(( $(printf '%s' "$BIG" | wc -c) > 1048576 ))" "1"
+printf '%s\n' "$BIG" | MERLIN_VAULT="$TMP6" MERLIN_HASH_CAP=10000 "$CONFIRM" 2>/dev/null || true
+check "batch over 1 MB is confirmed" "$(jq '.repos.big.processed_hashes | length' "$TMP6/_career-log/.merlin-cv-tracker-state.json" 2>/dev/null)" "6000"
+rm -rf "$TMP6"
+
+# The hash cap must drop the oldest confirmed hashes, not the lexicographically smallest:
+# a dropped recent hash falls inside the collector's --since window and is re-offered.
+TMP7="$(mktemp -d)"; mkdir -p "$TMP7/_career-log"
+OLD1='{"repo":"c","hash":"ffffffffffffffffffffffffffffffffffffffa1","date":"2026-05-01T10:00:00+02:00","subject":"old 1","stat":""}'
+OLD2='{"repo":"c","hash":"ffffffffffffffffffffffffffffffffffffffa2","date":"2026-05-02T10:00:00+02:00","subject":"old 2","stat":""}'
+NEW1='{"repo":"c","hash":"00000000000000000000000000000000000000b1","date":"2026-05-03T10:00:00+02:00","subject":"new 1","stat":""}'
+NEW2='{"repo":"c","hash":"00000000000000000000000000000000000000b2","date":"2026-05-04T10:00:00+02:00","subject":"new 2","stat":""}'
+printf '%s\n' "$OLD1" "$OLD2" | MERLIN_VAULT="$TMP7" MERLIN_HASH_CAP=3 "$CONFIRM"
+printf '%s\n' "$NEW1" "$NEW2" | MERLIN_VAULT="$TMP7" MERLIN_HASH_CAP=3 "$CONFIRM"
+check "cap keeps the newest confirmed hashes" \
+  "$(jq -r '.repos.c.processed_hashes | map(.[-2:]) | join(",")' "$TMP7/_career-log/.merlin-cv-tracker-state.json")" "a2,b1,b2"
+rm -rf "$TMP7"
+
 echo; echo "PASS=$PASS FAIL=$FAIL"
 [[ "$FAIL" -eq 0 ]]
