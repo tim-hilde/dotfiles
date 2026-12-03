@@ -114,5 +114,94 @@ contains "stdout still reports the count" "$OUT5" "evidence: 1 new"
 set +e; MERLIN_REPO_BASE="$B" MERLIN_VAULT="$V3" "$COLLECT" >/dev/null 2>&1; RC=$?; set -e
 check "missing --since is a usage error" "$RC" "2"
 
+PR_BASE="$TMP/repos4"; PR_VAULT="$TMP/vault4"; FX="$TMP/fx"; mkdir -p "$TMP/bin" "$FX" "$PR_VAULT/_career-log"
+for name in good plain foreign bad; do
+  mkdir -p "$PR_BASE/$name"
+  git -C "$PR_BASE/$name" init -q -b main
+  git -C "$PR_BASE/$name" config user.name "Tim Hildebrandt"
+  git -C "$PR_BASE/$name" config user.email "tim@example.com"
+  GIT_AUTHOR_DATE="2026-11-10T10:00:00+01:00" GIT_COMMITTER_DATE="2026-11-10T10:00:00+01:00" \
+    git -C "$PR_BASE/$name" commit -q --allow-empty -m "chore: init"
+done
+git -C "$PR_BASE/good" remote add origin git@github.com:Merlin-Digital-Solutions/good.git
+git -C "$PR_BASE/plain" remote add origin https://github.com/Merlin-Digital-Solutions/plain
+git -C "$PR_BASE/foreign" remote add origin git@github.com:someone-else/foreign.git
+git -C "$PR_BASE/bad" remote add origin git@github.com:Merlin-Digital-Solutions/bad.git
+
+cat > "$TMP/bin/gh" <<'FAKE'
+#!/usr/bin/env bash
+name=""; cursor=""
+for a in "$@"; do
+  case "$a" in name=*) name="${a#name=}" ;; cursor=*) cursor="${a#cursor=}" ;; esac
+done
+echo "$1 $2 name=$name cursor=$cursor" >> "$GH_CALLS"
+[[ "$name" == bad ]] && { echo "gh: HTTP 502" >&2; exit 1; }
+cat "$GH_FIXTURES/$name.${cursor:-first}.json" || exit 1
+FAKE
+chmod +x "$TMP/bin/gh"
+
+cat > "$FX/good.first.json" <<'JSON'
+{"data":{"repository":{"pullRequests":{"nodes":[
+ {"number":12,"title":"Add street lookup","body":"Street recognition rises from 75.4 % to 91.8 %\r\nNo numbers here","mergedAt":"2026-11-10T09:00:00Z","updatedAt":"2026-11-10T09:00:00Z","author":{"login":"tim-hilde"},"mergeCommit":{"oid":"aaaa000000000000000000000000000000000012"},"commits":{"nodes":[{"commit":{"oid":"c100000000000000000000000000000000000001"}},{"commit":{"oid":"c200000000000000000000000000000000000002"}}]}},
+ {"number":14,"title":"Foreign work","body":"Latency fell from 800 ms to 400 ms","mergedAt":"2026-11-09T09:00:00Z","updatedAt":"2026-11-09T09:00:00Z","author":{"login":"someone"},"mergeCommit":{"oid":"bbbb000000000000000000000000000000000014"},"commits":{"nodes":[]}},
+ {"number":15,"title":"Late night merge","body":null,"mergedAt":"2026-11-30T23:30:00Z","updatedAt":"2026-11-08T09:00:00Z","author":{"login":"tim-hilde"},"mergeCommit":null,"commits":{"nodes":[{"commit":{"oid":"c300000000000000000000000000000000000003"}}]}}
+],"pageInfo":{"hasNextPage":true,"endCursor":"c1"}}}}}
+JSON
+cat > "$FX/good.c1.json" <<'JSON'
+{"data":{"repository":{"pullRequests":{"nodes":[
+ {"number":13,"title":"Old work","body":"Errors fell by 40 %","mergedAt":"2026-10-10T09:00:00Z","updatedAt":"2026-10-15T09:00:00Z","author":{"login":"tim-hilde"},"mergeCommit":{"oid":"cccc000000000000000000000000000000000013"},"commits":{"nodes":[]}}
+],"pageInfo":{"hasNextPage":true,"endCursor":"c2"}}}}}
+JSON
+echo '{"data":{"repository":{"pullRequests":{"nodes":[],"pageInfo":{"hasNextPage":false,"endCursor":null}}}}}' > "$FX/plain.first.json"
+
+GH_CALLS="$TMP/gh-calls"; : > "$GH_CALLS"
+run_pr() {
+  PATH="$TMP/bin:$PATH" GH_CALLS="$GH_CALLS" GH_FIXTURES="$FX" MERLIN_REPO_BASE="$PR_BASE" MERLIN_VAULT="$PR_VAULT" \
+    MERLIN_GH_ORG=Merlin-Digital-Solutions MERLIN_GH_LOGIN=tim-hilde "$COLLECT" "$@"
+}
+set +e
+OUT6="$(run_pr --since 2026-11-01 --until 2026-12-01 2>"$TMP/pr-stderr")"
+RC=$?
+set -e
+PE="$PR_VAULT/_career-log/evidence/2026-11.ndjson"
+PD="$PR_VAULT/_career-log/evidence/2026-12.ndjson"
+P() { jq -r "$1" "$PE"; }
+PRQ="Street recognition rises from 75.4 % to 91.8 % No numbers here"
+check "failing gh repo gives exit 1" "$RC" "1"
+contains "stderr names the failing repo" "$(cat "$TMP/pr-stderr")" "bad"
+contains "stderr has an info line for the foreign owner" "$(cat "$TMP/pr-stderr")" "foreign"
+check "pr body is one pr record: wrapped lines joined, no CR" "$(P 'select(.kind=="pr" and .ref=="PR#12") | .quote')" "$PRQ"
+check "pr title is a pr-title record" "$(P 'select(.kind=="pr-title" and .ref=="PR#12") | .quote')" "Add street lookup"
+check "pr record carries all commit oids and the merge oid" \
+  "$(P 'select(.kind=="pr" and .ref=="PR#12") | .commits | join(",")')" \
+  "c100000000000000000000000000000000000001,c200000000000000000000000000000000000002,aaaa000000000000000000000000000000000012"
+check "pr record repo is the folder name and date is mergedAt" "$(P 'select(.kind=="pr") | .repo + " " + .date')" "good 2026-11-10T09:00:00Z"
+check "pr record has pr_version and collected_at" "$(P 'select(.kind=="pr") | keys | join(",")')" "collected_at,commits,date,id,kind,pr_version,quote,quote_sha,ref,repo"
+PV1="$(printf 'Add street lookup\nStreet recognition rises from 75.4 %% to 91.8 %%\nNo numbers here' | shasum -a 256 | cut -d' ' -f1)"
+check "pr_version is sha256 of title, newline, body without CR" "$(P 'select(.kind=="pr") | .pr_version')" "$PV1"
+check "collected_at is ISO UTC" "$(P 'select(.kind=="pr") | .collected_at' | grep -cE '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$')" "1"
+check "pr id includes pr_version" "$(P 'select(.kind=="pr") | .id')" \
+  "ev-$(printf 'good|pr|PR#12|%s|%s' "$PV1" "$PRQ" | shasum -a 256 | cut -c1-10)"
+check "pr by someone else is no record" "$(P '.ref' | grep -c 'PR#14' || true)" "0"
+check "pr outside the range is no record" "$(P '.ref' | grep -c 'PR#13' || true)" "0"
+check "merge at 23:30 UTC lands in the next local month" "$(jq -r 'select(.ref=="PR#15") | .kind + " " + (.commits|join(","))' "$PD")" "pr-title c300000000000000000000000000000000000003"
+check "stdout counts new records" "$OUT6" "evidence: 3 new"
+
+check "only api graphql calls" "$(grep -vc '^api graphql ' "$GH_CALLS" || true)" "0"
+check "good is queried twice" "$(grep -c 'name=good ' "$GH_CALLS")" "2"
+check "third page is never requested" "$(grep -c 'cursor=c2' "$GH_CALLS" || true)" "0"
+check "plain is queried by name without .git" "$(grep -c 'name=plain ' "$GH_CALLS")" "1"
+check "foreign owner is not queried" "$(grep -c 'name=foreign' "$GH_CALLS" || true)" "0"
+check "failing repo is retried exactly once" "$(grep -c 'name=bad ' "$GH_CALLS")" "2"
+
+sed -i.bak 's/No numbers here/Still no numbers here/' "$FX/good.first.json"; rm -f "$FX/good.first.json.bak"
+set +e
+OUT7="$(run_pr --since 2026-11-01 --until 2026-12-01 2>/dev/null)"
+set -e
+PV2="$(printf 'Add street lookup\nStreet recognition rises from 75.4 %% to 91.8 %%\nStill no numbers here' | shasum -a 256 | cut -d' ' -f1)"
+check "changed body adds title and body records" "$OUT7" "evidence: 2 new"
+check "old pr records stay" "$(P 'select(.pr_version=="'"$PV1"'") | .kind' | sort | tr '\n' ' ')" "pr pr-title "
+check "new pr records carry the new pr_version" "$(P 'select(.pr_version=="'"$PV2"'") | .kind' | sort | tr '\n' ' ')" "pr pr-title "
+
 echo; echo "PASS=$PASS FAIL=$FAIL"
 [[ "$FAIL" -eq 0 ]]

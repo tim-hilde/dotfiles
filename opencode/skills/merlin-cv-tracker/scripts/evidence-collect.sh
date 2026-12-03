@@ -8,6 +8,9 @@ set -euo pipefail
 MERLIN_REPO_BASE="${MERLIN_REPO_BASE:-/Users/tim/code/Merlin}"
 MERLIN_VAULT="${MERLIN_VAULT:-/Users/tim/Zettelkasten}"
 MERLIN_AUTHOR="${MERLIN_AUTHOR:-Tim}"
+MERLIN_GH_LOGIN="${MERLIN_GH_LOGIN:-tim-hilde}"
+# no ":" here: an explicitly empty MERLIN_GH_ORG disables the pull request part
+MERLIN_GH_ORG="${MERLIN_GH_ORG-Merlin-Digital-Solutions}"
 EVIDENCE_DIR="$MERLIN_VAULT/_career-log/evidence"
 
 source "$(dirname "${BASH_SOURCE[0]}")/integration-ref.sh"
@@ -84,16 +87,23 @@ if [[ -d "$EVIDENCE_DIR" ]]; then
   fi
 fi
 
-# Prints "<month>\t<record>" for a quote that is not known yet.
-emit() { # repo kind ref date month hash quote
-  local repo="$1" kind="$2" ref="$3" date="$4" month="$5" hash="$6" quote="$7" id
-  id="ev-$(sha256 "$repo|$kind|$ref|$quote" | cut -c1-10)"
+# Prints "<month>\t<record>" for a quote that is not known yet. "hashes" is
+# space separated; pr_version and collected_at are set for pull request records only.
+emit() { # repo kind ref date month hashes quote [pr_version collected_at]
+  local repo="$1" kind="$2" ref="$3" date="$4" month="$5" hashes="$6" quote="$7" pr_version="${8:-}" collected_at="${9:-}" id
+  if [[ -n "$pr_version" ]]; then
+    id="ev-$(sha256 "$repo|$kind|$ref|$pr_version|$quote" | cut -c1-10)"
+  else
+    id="ev-$(sha256 "$repo|$kind|$ref|$quote" | cut -c1-10)"
+  fi
   [[ -n "${known_ids[$id]:-}" ]] && return 0
   known_ids["$id"]=1
   printf '%s\t' "$month"
   jq -c -n --arg id "$id" --arg repo "$repo" --arg kind "$kind" --arg ref "$ref" \
-    --arg date "$date" --arg hash "$hash" --arg quote "$quote" --arg quote_sha "$(sha256 "$quote")" \
-    '{id:$id, repo:$repo, kind:$kind, ref:$ref, date:$date, commits:[$hash], quote:$quote, quote_sha:$quote_sha}'
+    --arg date "$date" --arg hashes "$hashes" --arg quote "$quote" --arg quote_sha "$(sha256 "$quote")" \
+    --arg pr_version "$pr_version" --arg collected_at "$collected_at" \
+    '{id:$id, repo:$repo, kind:$kind, ref:$ref, date:$date, commits:($hashes|split(" ")), quote:$quote, quote_sha:$quote_sha}
+     + (if $pr_version != "" then {pr_version:$pr_version, collected_at:$collected_at} else {} end)'
 }
 
 DOC_PATH_RE='^docs/(.*/)?(research|specs|evals|eval|adr|decisions)/.+|(^|/)CHANGELOG[^/]*$'
@@ -149,13 +159,79 @@ collect_docs() { # repo dir
   done
 }
 
+PR_QUERY='query($owner:String!,$name:String!,$cursor:String){repository(owner:$owner,name:$name){pullRequests(states:MERGED,orderBy:{field:UPDATED_AT,direction:DESC},first:50,after:$cursor){nodes{number title body mergedAt updatedAt author{login} mergeCommit{oid} commits(first:100){nodes{commit{oid}}}} pageInfo{hasNextPage endCursor}}}}'
+
+# jq programs below compare local calendar days, so --since/--until and the
+# month of a record follow the machine's time zone like the git log range does.
+PR_SELECT_JQ='
+.data.repository.pullRequests.nodes[]
+| select(.author.login == $login and .mergedAt != null)
+| (.mergedAt | fromdateiso8601 | localtime) as $t
+| ($t | strftime("%Y-%m-%d")) as $day
+| select($day >= $since and ($until == "" or $day <= $until))
+| {number, title: (.title | gsub("\r"; "")), body: ((.body // "") | gsub("\r"; "")), mergedAt,
+   month: ($t | strftime("%Y-%m")),
+   commits: ([.commits.nodes[].commit.oid, .mergeCommit.oid] | map(select(. != null)))}'
+
+# Prints the cursor of the next page, or nothing when paging can stop: this was
+# the last page or its last PR (pages are sorted by updatedAt) predates --since.
+PR_NEXT_JQ='
+.data.repository.pullRequests as $p
+| if $p.pageInfo.hasNextPage and ($p.nodes | length) > 0
+     and ($p.nodes | last | .updatedAt | fromdateiso8601 | localtime | strftime("%Y-%m-%d")) >= $since
+  then $p.pageInfo.endCursor else empty end'
+
+gh_graphql() { # owner name cursor
+  local args=(-f "query=$PR_QUERY" -f "owner=$1" -f "name=$2") attempt
+  [[ -n "$3" ]] && args+=(-f "cursor=$3")
+  for attempt in 1 2; do
+    gh api graphql "${args[@]}" && return 0
+    (( attempt == 1 )) && sleep 5
+  done
+  return 1
+}
+
+collect_prs() { # repo dir
+  local repo="$1" d="$2" url owner name cursor="" page pr number title month merged_at hashes pr_version quote
+  url="$(git -C "$d" remote get-url origin 2>/dev/null)" || { echo "merlin-cv-tracker: $repo has no origin remote, skipping pull requests" >&2; return 0; }
+  url="${url%/}"; url="${url%.git}"
+  if [[ "$url" =~ ^git@github\.com:([^/]+)/([^/]+)$ || "$url" =~ ^https://github\.com/([^/]+)/([^/]+)$ ]]; then
+    owner="${BASH_REMATCH[1]}"; name="${BASH_REMATCH[2]}"
+  else
+    echo "merlin-cv-tracker: $repo origin $url is not a GitHub URL, skipping pull requests" >&2; return 0
+  fi
+  if [[ "$owner" != "$MERLIN_GH_ORG" ]]; then
+    echo "merlin-cv-tracker: $repo belongs to $owner, not $MERLIN_GH_ORG, skipping pull requests" >&2; return 0
+  fi
+
+  while :; do
+    page="$(gh_graphql "$owner" "$name" "$cursor")" || return 1
+    jq -e '.data.repository.pullRequests.nodes' >/dev/null <<< "$page" || return 1
+    while IFS= read -r pr; do
+      number="$(jq -r .number <<< "$pr")"
+      title="$(jq -r .title <<< "$pr")"
+      month="$(jq -r .month <<< "$pr")"
+      merged_at="$(jq -r .mergedAt <<< "$pr")"
+      hashes="$(jq -r '.commits | join(" ")' <<< "$pr")"
+      pr_version="$(jq -j '.title + "\n" + .body' <<< "$pr" | shasum -a 256 | cut -d' ' -f1)"
+      emit "$repo" pr-title "PR#$number" "$merged_at" "$month" "$hashes" "$title" "$pr_version" "$collected_at"
+      while IFS= read -r quote; do
+        emit "$repo" pr "PR#$number" "$merged_at" "$month" "$hashes" "$quote" "$pr_version" "$collected_at"
+      done < <(jq -j .body <<< "$pr" | extract_quotes)
+    done < <(jq -c --arg login "$MERLIN_GH_LOGIN" --arg since "$since" --arg until "$until" "$PR_SELECT_JQ" <<< "$page")
+    cursor="$(jq -r --arg since "$since" "$PR_NEXT_JQ" <<< "$page")"
+    [[ -n "$cursor" ]] || break
+  done
+}
+
+collected_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 failed=0
 collect_all() {
   local d repo
   for d in "$MERLIN_REPO_BASE"/*/; do
     [[ -d "$d/.git" ]] || continue
     repo="$(basename "$d")"
-    if ! { collect_commits "$repo" "$d" && collect_docs "$repo" "$d"; }; then
+    if ! { collect_commits "$repo" "$d" && collect_docs "$repo" "$d" && { [[ -z "$MERLIN_GH_ORG" ]] || collect_prs "$repo" "$d"; }; }; then
       echo "merlin-cv-tracker: skipped repo $repo after error" >&2
       failed=1
     fi
