@@ -159,5 +159,9 @@ SKILL_BLOCK="$(awk '/^#+ Format CV-Kandidaten$/ {s=1; next} s && /^```/ {if (b) 
 if [[ -n "$SKILL_BLOCK" && "$SKILL_BLOCK" == "$SAMPLE" ]]; then ok "SKILL.md format example matches the fixture"
 else bad "SKILL.md format example matches the fixture" "$(diff <(printf '%s\n' "$SKILL_BLOCK") "$FIXTURES/cv-kandidaten-sample.md" || true)"; fi
 
+T_BLOCK="$(awk '/^#+ Format Merlin Tätigkeiten$/ {s=1; next} s && /^```/ {if (b) exit; b=1; next} b' "$SCRIPT_DIR/../SKILL.md")"
+if [[ -n "$T_BLOCK" ]]; then printf '%s\n' "$T_BLOCK" > "$TMP/skill-taetigkeiten.md"; fi
+expect_clean "SKILL.md Tätigkeiten example passes the lint" taetigkeiten "$TMP/skill-taetigkeiten.md"
+
 echo "PASS=$PASS FAIL=$FAIL"
 [[ $FAIL -eq 0 ]]
