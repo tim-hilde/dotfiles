@@ -51,6 +51,10 @@ rule_case "backtick" identifier "Krisentelefon: neues" "Krisentelefon: ${BT}neue
 rule_case "snake_case" identifier "Krisentelefon: neues" "Krisentelefon: request_transfer neues"
 rule_case "lowerCamelCase" identifier "Krisentelefon: neues" "Krisentelefon: lookupContact neues"
 clean_case "GPT-5.1 and TypeScript" "Krisentelefon: neues" "Krisentelefon: neues GPT-5.1 TypeScript"
+clean_case "names with digits stay clean" "Krisentelefon: neues" "Krisentelefon: neues v4 rerank-v3.5 H100"
+rule_case "number with unit letters" number "Krisentelefon: neues" "Krisentelefon: neues 300ms 3x 50k"
+rule_case "role line number" number "Verantwortung für Architektur, Zuverlässigkeit und Betrieb" "Verantwortung für 7 Entwicklern"
+rule_case "role line jargon" jargon "Verantwortung für Architektur, Zuverlässigkeit und Betrieb" "Verantwortung für ForwardTask und Betrieb"
 
 rule_case "Lage as a word" jargon "für Krisenlagen konzipiert" "für die Lage konzipiert"
 rule_case "Outside-Judge" jargon "Krisentelefon: neues" "Krisentelefon: Outside-Judge neues"
@@ -79,6 +83,7 @@ cp "$FIXTURES/vault/_career-log/Kontext.md" "$V2/_career-log/"
 cp "$FIXTURES/vault/_career-log/evidence/2026-11.ndjson" "$V2/_career-log/evidence/"
 cat >> "$V2/_career-log/evidence/2026-11.ndjson" <<'EOF'
 {"id":"ev-d4d4d4d4d4","repo":"merlin-spricht","kind":"commit","ref":"3d3d3d3","date":"2026-11-20","commits":["3d3d3d3"],"quote":"Müller sagte “Hallo” zu Straße","quote_sha":"0"}
+{"id":"ev-a7a7a7a7a7","repo":"merlin-spricht","kind":"commit","ref":"5a5a5a5","date":"2026-11-22","commits":["5a5a5a5"],"quote":"latency 800ms → 300ms, 3x faster","quote_sha":"0"}
 {"id":"ev-e5e5e5e5e5","repo":"merlin-dashboard","kind":"pr-title","ref":"PR#930","date":"2026-11-21T09:00:00Z","commits":["4e4e4e4"],"quote":"feat: old title","quote_sha":"0","pr_version":"v1","collected_at":"2026-11-21T10:00:00Z"}
 {"id":"ev-f6f6f6f6f6","repo":"merlin-dashboard","kind":"pr-title","ref":"PR#930","date":"2026-11-21T09:00:00Z","commits":["4e4e4e4"],"quote":"feat: new title","quote_sha":"0","pr_version":"v2","collected_at":"2026-12-01T10:00:00Z"}
 EOF
@@ -92,8 +97,15 @@ MERLIN_VAULT="$V2" expect_only "outdated pr_version is rejected" footnote kandid
 sed -i.bak 's/feat: old title/feat: new title/; s/ev-e5e5e5e5e5/ev-f6f6f6f6f6/' "$TMP/stale.md"
 MERLIN_VAULT="$V2" expect_clean "latest pr_version is accepted" kandidaten "$TMP/stale.md"
 
+variant unit "- Ergebnis: Telefonassistent" "- Latenz: von 800ms auf 300ms gesenkt, 3x schneller[^e6]"$'\n'"- Ergebnis: Telefonassistent"
+printf '%s\n%s\n' "$(< "$TMP/unit.md")" '[^e6]: „latency 800ms → 300ms, 3x faster“ — merlin-spricht, Commit 5a5a5a5 (ev-a7a7a7a7a7)' > "$TMP/unit.md"
+MERLIN_VAULT="$V2" expect_clean "number with unit is sourced by quote" kandidaten "$TMP/unit.md"
+
 BE_BULLET="- Weiterentwicklung und Betrieb einer KI-Plattform für Kommunalverwaltungen, im Einsatz bei über 90 Kommunen[^k1]"
 rule_case "Berufserfahrung with 5 bullets" cap "## Berufserfahrung: Merlin"$'\n'"$BE_BULLET" "## Berufserfahrung: Merlin"$'\n'"$BE_BULLET"$'\n'"$BE_BULLET"$'\n'"$BE_BULLET"$'\n'"$BE_BULLET"$'\n'"$BE_BULLET"
+variant be_ergebnis "## Berufserfahrung: Merlin"$'\n'"$BE_BULLET" "## Berufserfahrung: Merlin"$'\n'"$BE_BULLET"$'\n'"- Ergebnis: im Einsatz bei über 90 Kommunen[^k1]"
+expect_only "Berufserfahrung with Ergebnis" cap kandidaten "$TMP/be_ergebnis.md"
+if grep -q "Berufserfahrung darf keinen Ergebnis-Punkt haben" <<< "$OUT"; then ok "Berufserfahrung message"; else bad "Berufserfahrung message" "$OUT"; fi
 rule_case "kandidaten without title" cap "# CV-Kandidaten (Stand 2026-12-03)" "# Etwas anderes"
 rule_case "project without role line" cap "Verantwortung für Architektur, Zuverlässigkeit und Betrieb"$'\n' ""
 rule_case "project without Ergebnis" cap "- Ergebnis: Telefonassistent im Einsatz bei über 90 Kommunen[^k1]" "- Zuverlässigkeit: Telefonassistent im Einsatz bei über 90 Kommunen[^k1]"

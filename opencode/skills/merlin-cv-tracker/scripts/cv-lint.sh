@@ -48,8 +48,7 @@ def tokens:
      | (if $m.offset > 1 then $s[$m.offset - 2:$m.offset - 1] else "" end) as $pp
      | $s[$m.offset + $m.length:] as $rest
      | select(($p | test("^[\\p{L}\\p{N}_]$") | not)
-              and (($p == "-" and ($pp | test("^\\p{L}$"))) | not)
-              and ($rest[:1] | test("^[\\p{L}_]$") | not))
+              and (($p == "-" and ($pp | test("^\\p{L}$"))) | not))
      | {s: $m.string, r: ($m.string | readings),
         code_volume: ($rest | test("^\\s+(Zeilen|Dateien|Commits|lines|files)(?![\\p{L}\\p{N}_])"; "i"))}];
 
@@ -87,7 +86,7 @@ def is_ergebnis: .t | test("^- Ergebnis:");
     elif $it.kind == "bullet" then .[length - 1].bullets += [$it]
     elif $it.kind == "text" then .[length - 1].texts += [$it]
     else . end)) as $secs
-| ($secs | map(select(.level == 2 and .text == "Tech Stack") | .bullets[].n)) as $tech_lines
+| ($secs | map(select(.level == 2 and .text == "Tech Stack") | .texts[].n)) as $tech_lines
 | (if $profile == "kandidaten" then "^CV-Kandidaten \\(Stand \\d{4}-\\d{2}-\\d{2}\\)$" else null end) as $title_re
 | ("Merlin — Tätigkeiten (CV-Synthese)" | norm) as $title_t
 | def is_title: .level == 1 and (if $profile == "kandidaten" then (.text | test($title_re)) else ((.text | norm) == $title_t) end);
@@ -110,7 +109,7 @@ def is_ergebnis: .t | test("^- Ergebnis:");
         elif ($evmap[$p.id].quote | contains($p.quote)) then empty
         else v("Zitat steht nicht wörtlich im Beleg \($p.id)") end]) as $fn_violations
 
-  | ([$items[] | select(.kind == "bullet" or .kind == "heading") | . as $it
+  | ([$items[] | select(.kind == "bullet" or .kind == "heading" or .kind == "text") | . as $it
       | def v($r; $d): {line: $it.n, rule: $r, detail: $d};
         ($it.t | strip_markers) as $x
         | ([$it.t | match("\\[\\^([^\\]]+)\\]"; "g") | .captures[0].string]) as $labels
@@ -142,7 +141,7 @@ def is_ergebnis: .t | test("^- Ergebnis:");
           (if ($be | length) == 0 then cap(1; "Abschnitt „## Berufserfahrung: Merlin“ fehlt")
            else $be[0]
              | (if (.bullets | length) > 4 then cap(.n; "Berufserfahrung hat \(.bullets | length) Punkte, höchstens 4") else empty end),
-               (if any(.bullets[]; is_ergebnis) then cap(.n; "Berufserfahrung hat keinen Ergebnis-Punkt") else empty end)
+               (if any(.bullets[]; is_ergebnis) then cap(.n; "Berufserfahrung darf keinen Ergebnis-Punkt haben") else empty end)
            end),
           (if ($proj | length) > 3 then cap($proj[3].n; "\($proj | length) Projektabschnitte, höchstens 3") else empty end),
           ($proj[] | . as $p
