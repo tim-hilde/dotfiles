@@ -71,11 +71,17 @@ rule_case "76 does not match 75.4" number "75,4 %" "76 %"
 clean_case "75 matches 75.4" "75,4 %" "75 %"
 clean_case "thousands reading matches 1238" "1.238 Straßen" "1238 Straßen"
 rule_case "code volume" code-volume "(Benchmark über 1.238 Straßen)" "(Benchmark über 1.238 Straßen und 7.186 Zeilen)"
+rule_case "code volume singular Datei" code-volume "(Benchmark über 1.238 Straßen)" "(Benchmark über 1.238 Straßen und 1 Datei)"
+rule_case "code volume singular Zeile" code-volume "(Benchmark über 1.238 Straßen)" "(Benchmark über 1.238 Straßen und 1 Zeile)"
+rule_case "code volume singular Commit" code-volume "(Benchmark über 1.238 Straßen)" "(Benchmark über 1.238 Straßen und 1 Commit)"
+rule_case "code volume singular line" code-volume "(Benchmark über 1.238 Straßen)" "(Benchmark über 1.238 Straßen und 1 line)"
+rule_case "code volume singular file" code-volume "(Benchmark über 1.238 Straßen)" "(Benchmark über 1.238 Straßen und 1 file)"
+rule_case "bullet without footnote" footnote "Auswertung[^e3]" "Auswertung"
 
 rule_case "unknown id" footnote "(ev-c3c3c3c3c3)" "(ev-ffffffffff)"
 rule_case "changed quote word" footnote "shipped list 91.8 %“ —" "shipped lists 91.8 %“ —"
 rule_case "marker without definition" footnote "Auswertung[^e3]" "Auswertung[^e9]"
-rule_case "kontext quote not in Kontext.md" footnote "„im Einsatz bei über 90 Kommunen“ —" "„im Einsatz bei über 80 Kommunen“ —"
+rule_case "kontext quote not in Kontext.md" footnote "„im Einsatz bei über 90 Kommunen“ —" "„im Einsatz bei über 90 Kommunen deutschlandweit“ —"
 
 # the committed fixture evidence stays as specified; extra records live in a temp copy
 V2="$TMP/vault2"; mkdir -p "$V2/_career-log/evidence"
@@ -87,6 +93,12 @@ cat >> "$V2/_career-log/evidence/2026-11.ndjson" <<'EOF'
 {"id":"ev-e5e5e5e5e5","repo":"merlin-dashboard","kind":"pr-title","ref":"PR#930","date":"2026-11-21T09:00:00Z","commits":["4e4e4e4"],"quote":"feat: old title","quote_sha":"0","pr_version":"v1","collected_at":"2026-11-21T10:00:00Z"}
 {"id":"ev-f6f6f6f6f6","repo":"merlin-dashboard","kind":"pr-title","ref":"PR#930","date":"2026-11-21T09:00:00Z","commits":["4e4e4e4"],"quote":"feat: new title","quote_sha":"0","pr_version":"v2","collected_at":"2026-12-01T10:00:00Z"}
 EOF
+V3="$TMP/vault3"; mkdir -p "$V3/_career-log/evidence"
+cp "$FIXTURES/vault/_career-log/evidence/2026-11.ndjson" "$V3/_career-log/evidence/"
+{ cat "$FIXTURES/vault/_career-log/Kontext.md"; echo "Stand 2026-12-03"; } > "$V3/_career-log/Kontext.md"
+variant ctxdate "Krisentelefon: neues" "Krisentelefon: neues 3x schneller"
+MERLIN_VAULT="$V3" expect_only "numbers in Kontext.md do not free a line that does not cite them" number kandidaten "$TMP/ctxdate.md"
+
 variant umlaut "- Ergebnis: Telefonassistent" "- Dialog: Rückmeldung von Müller zur Straße verbessert[^e4]"$'\n'"- Ergebnis: Telefonassistent"
 printf '%s\n%s\n' "$(< "$TMP/umlaut.md")" '[^e4]: „Müller sagte “Hallo” zu Straße“ — merlin-spricht, Commit 3d3d3d3 (ev-d4d4d4d4d4)' > "$TMP/umlaut.md"
 MERLIN_VAULT="$V2" expect_clean "umlaut quote with inner quotes" kandidaten "$TMP/umlaut.md"
@@ -111,10 +123,10 @@ rule_case "project without role line" cap "Verantwortung für Architektur, Zuver
 rule_case "project without Ergebnis" cap "- Ergebnis: Telefonassistent im Einsatz bei über 90 Kommunen[^k1]" "- Zuverlässigkeit: Telefonassistent im Einsatz bei über 90 Kommunen[^k1]"
 ASPECT_OLD="- Krisentelefon: neues Produktprofil"
 ERG_OLD="- Ergebnis: Telefonassistent im Einsatz bei über 90 Kommunen[^k1]"
-clean_case "4 aspects plus Ergebnis" "$ASPECT_OLD" "- Aspekt: a"$'\n'"- Aspekt: b"$'\n'"$ASPECT_OLD"
-rule_case "5 aspects plus Ergebnis" cap "$ASPECT_OLD" "- Aspekt: a"$'\n'"- Aspekt: b"$'\n'"- Aspekt: c"$'\n'"$ASPECT_OLD"
-clean_case "2 project sections" "## Tech Stack" "## Projekt B"$'\n'"Rolle"$'\n'"- Aspekt: a"$'\n'"- Ergebnis: b"$'\n'"## Tech Stack"
-rule_case "4 project sections" cap "## Tech Stack" "## Projekt B"$'\n'"Rolle"$'\n'"- Aspekt: a"$'\n'"- Ergebnis: b"$'\n\n'"## Projekt C"$'\n'"Rolle"$'\n'"- Aspekt: a"$'\n'"- Ergebnis: b"$'\n\n'"## Projekt D"$'\n'"Rolle"$'\n'"- Aspekt: a"$'\n'"- Ergebnis: b"$'\n\n'"## Tech Stack"
+clean_case "4 aspects plus Ergebnis" "$ASPECT_OLD" "- Aspekt: a[^e3]"$'\n'"- Aspekt: b[^e3]"$'\n'"$ASPECT_OLD"
+rule_case "5 aspects plus Ergebnis" cap "$ASPECT_OLD" "- Aspekt: a[^e3]"$'\n'"- Aspekt: b[^e3]"$'\n'"- Aspekt: c[^e3]"$'\n'"$ASPECT_OLD"
+clean_case "2 project sections" "## Tech Stack" "## Projekt B"$'\n'"Rolle"$'\n'"- Aspekt: a[^e3]"$'\n'"- Ergebnis: b[^e3]"$'\n'"## Tech Stack"
+rule_case "4 project sections" cap "## Tech Stack" "## Projekt B"$'\n'"Rolle"$'\n'"- Aspekt: a[^e3]"$'\n'"- Ergebnis: b[^e3]"$'\n\n'"## Projekt C"$'\n'"Rolle"$'\n'"- Aspekt: a[^e3]"$'\n'"- Ergebnis: b[^e3]"$'\n\n'"## Projekt D"$'\n'"Rolle"$'\n'"- Aspekt: a[^e3]"$'\n'"- Ergebnis: b[^e3]"$'\n\n'"## Tech Stack"
 rule_case "Tech Stack missing" cap "## Tech Stack" "## Weiteres"
 
 TITLE="# Merlin — Tätigkeiten (CV-Synthese)"
@@ -124,8 +136,9 @@ block_file() { # file title count
     local i=0 name
     for name in A B C D E F G H I J K L M N O P; do
       i=$((i+1)); if [[ $i -gt $3 ]]; then break; fi
-      printf '# Projekt %s\n## Entwicklerin\n- Betrieb: Plattform betrieben\n- Ergebnis: stabil\n\n' "$name"
-    done; } > "$1"
+      printf '# Projekt %s\n## Entwicklerin\n- Betrieb: Plattform betrieben[^e3]\n- Ergebnis: stabil[^e3]\n\n' "$name"
+    done
+    printf '[^e3]: „feat(krise): documents and websites for only this Lage or for all Lagen“ — merlin-dashboard, PR #926 (ev-c3c3c3c3c3)\n'; } > "$1"
 }
 block_file "$TMP/t15.md" "$TITLE" 15
 expect_clean "taetigkeiten with 15 blocks" taetigkeiten "$TMP/t15.md"
@@ -139,7 +152,7 @@ expect_only "taetigkeiten with NFD file name" cap taetigkeiten "$NFD"
 block_file "$TMP/tnfdtitle.md" "$(printf '# Merlin — Ta\xcc\x88tigkeiten (CV-Synthese)')" 2
 expect_clean "taetigkeiten title in NFD" taetigkeiten "$TMP/tnfdtitle.md"
 block_file "$TMP/t7.md" "$TITLE" 1
-sed -i.bak 's/^- Betrieb: Plattform betrieben$/- Betrieb: a\n- Betrieb: b\n- Betrieb: c\n- Betrieb: d\n- Betrieb: e\n- Betrieb: f\n- Betrieb: g/' "$TMP/t7.md"
+sed -i.bak 's/^- Betrieb: Plattform betrieben\[^e3\]$/- Betrieb: a[^e3]\n- Betrieb: b[^e3]\n- Betrieb: c[^e3]\n- Betrieb: d[^e3]\n- Betrieb: e[^e3]\n- Betrieb: f[^e3]\n- Betrieb: g[^e3]/' "$TMP/t7.md"
 expect_only "taetigkeiten block with 7 bullets" cap taetigkeiten "$TMP/t7.md"
 
 SKILL_BLOCK="$(awk '/^#+ Format CV-Kandidaten$/ {s=1; next} s && /^```/ {if (b) exit; b=1; next} b' "$SCRIPT_DIR/../SKILL.md")"

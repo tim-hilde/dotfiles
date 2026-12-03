@@ -50,7 +50,7 @@ def tokens:
      | select(($p | test("^[\\p{L}\\p{N}_]$") | not)
               and (($p == "-" and ($pp | test("^\\p{L}$"))) | not))
      | {s: $m.string, r: ($m.string | readings),
-        code_volume: ($rest | test("^\\s+(Zeilen|Dateien|Commits|lines|files)(?![\\p{L}\\p{N}_])"; "i"))}];
+        code_volume: ($rest | test("^\\s+(Zeilen?|Dateien|Datei|Commits?|lines?|files?)(?![\\p{L}\\p{N}_])"; "i"))}];
 
 def matches_any($src):
   . as $b
@@ -64,7 +64,6 @@ def is_ergebnis: .t | test("^- Ergebnis:");
 | ($raw | split("\n") | map(sub("\r$"; ""))) as $lines
 | ($lines | length) as $len
 | (if $lines[0] == "---" then ([range(1; $len) | select($lines[.] == "---")][0] // -1) else -1 end) as $fm_end
-| ($ctx | tokens) as $ctx_tokens
 | ($ev | map(select(has("pr_version")))
     | group_by([.repo, .ref])
     | map(max_by(.collected_at // "") | {key: (.repo + "|" + .ref), value: .pr_version})
@@ -116,6 +115,7 @@ def is_ergebnis: .t | test("^- Ergebnis:");
         | (if $it.kind == "heading" and ($it | is_title) then [] else ($x | tokens) end) as $toks
         | ([$labels[] | $defs[.].parsed.quote // empty | (tokens)[]]) as $own_tokens
         | (
+            (if $it.kind == "bullet" and ($labels | length) == 0 then v("footnote"; "Punkt ohne Fußnote") else empty end),
             ($labels[] | select($defs[.] == null) | v("footnote"; "Marker [^\(.)] ohne Definition")),
             (if ($tech_lines | index($it.n)) then empty else
               (if ($x | test("\u0060")) then v("identifier"; "Backtick") else empty end),
@@ -129,8 +129,8 @@ def is_ergebnis: .t | test("^- Ergebnis:");
                | if $l > 220 then v("length"; "\($l) Zeichen, höchstens 220") else empty end
              else empty end),
             ($toks[] | select(.code_volume) | v("code-volume"; .s)),
-            ($toks[] | select(.code_volume | not) | select(matches_any($own_tokens + $ctx_tokens) | not)
-              | v("number"; "\(.s) steht nicht in den Zitaten dieses Punkts oder in Kontext.md"))
+            ($toks[] | select(.code_volume | not) | select(matches_any($own_tokens) | not)
+              | v("number"; "\(.s) steht nicht in den Fußnotenzitaten dieses Punkts"))
           )]) as $item_violations
 
   | def capK:
