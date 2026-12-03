@@ -148,7 +148,10 @@ collect_docs() { # repo dir
     info="${newest["$path"]}"
     hash="${info%%"$US"*}"; info="${info#*"$US"}"
     iso="${info%%"$US"*}"; month="${info#*"$US"}"
-    content="$(git -C "$d" show "$hash:$path" 2>/dev/null | tr -d '\0')" || continue
+    if ! content="$(git -C "$d" show "$hash:$path" 2>/dev/null | tr -d '\0')"; then
+      echo "merlin-cv-tracker: warning: git show failed for $repo $hash $path" >&2
+      continue
+    fi
     while IFS= read -r quote; do
       emit "$repo" doc "$path@${hash:0:7}" "$iso" "$month" "$hash" "$quote"
     done < <(extract_quotes <<< "$content")
