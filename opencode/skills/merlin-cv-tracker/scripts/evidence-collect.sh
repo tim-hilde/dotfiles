@@ -45,26 +45,30 @@ has_metric() {
   return 1
 }
 
-# Reads text on stdin, prints one quote per line.
+# Reads text on stdin, prints one quote per line: every sentence of an unwrapped
+# paragraph (hard-wrapped lines are joined; list items, table rows, headings and
+# quotes stay separate units) that matches a metric pattern.
+SENTENCES_AWK='
+function trim(s) { gsub(/^[ \t]+/, "", s); gsub(/[ \t]+$/, "", s); return s }
+function flush(   s) {
+  s = blk; blk = ""
+  while (match(s, /[.!?][ \t]+/)) { print trim(substr(s, 1, RSTART)); s = substr(s, RSTART + RLENGTH) }
+  print trim(s)
+}
+{
+  gsub(/\r/, "")
+  if ($0 ~ /^[ \t]*$/) { flush(); next }
+  if ($0 ~ /^[ \t]*([-*+] |[0-9]+\. |\||#|>)/) flush()
+  blk = (blk == "" ? trim($0) : blk " " trim($0))
+}
+END { flush() }
+'
+
 extract_quotes() {
-  local line rest sentence
-  while IFS= read -r line || [[ -n "$line" ]]; do
-    line="${line//$'\r'/}"
-    line="${line#"${line%%[![:space:]]*}"}"
-    line="${line%"${line##*[![:space:]]}"}"
-    [[ -z "$line" ]] && continue
-    if (( ${#line} <= 300 )); then
-      has_metric "$line" && printf '%s\n' "$line"
-      continue
-    fi
-    rest="$line"
-    while [[ "$rest" == *". "* ]]; do
-      sentence="${rest%%". "*}."
-      rest="${rest#*". "}"
-      has_metric "$sentence" && printf '%s\n' "$sentence"
-    done
-    has_metric "$rest" && printf '%s\n' "$rest"
-  done
+  local sentence
+  while IFS= read -r sentence; do
+    has_metric "$sentence" && printf '%s\n' "$sentence"
+  done < <(awk "$SENTENCES_AWK")
   return 0
 }
 

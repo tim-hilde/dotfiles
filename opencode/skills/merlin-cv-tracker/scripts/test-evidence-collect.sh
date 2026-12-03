@@ -26,13 +26,17 @@ EV="$VAULT/_career-log/evidence/2026-11.ndjson"
 mkdir -p "$R/docs/superpowers/research" "$R/src"
 echo 'In replays, the model gave the wrong number in 9 of 32 runs.' > "$R/docs/superpowers/research/x.md"
 echo 'In replays, the model gave the wrong number in 9 of 32 runs.' > "$R/src/notes.md"
-commit_at "2026-11-10T10:00:00+01:00" "$(printf 'feat: add lookup\n\nMeasured on 1238 streets: no list 75.4 %%, shipped list 91.8 %%\nTrefferquote stieg von 75 auf 92 Prozent\n9 von 32 Läufen falsch\nRefs: ADR-12\nBump to v4\n')"
+printf '| Stadt | Alt | Neu |\n|---|---|---|\n| Freiburg | 75.4 %% | 91.8 %% |\n' > "$R/docs/superpowers/research/table.md"
+commit_at "2026-11-10T10:00:00+01:00" "$(printf 'feat: add lookup\n\nMeasured on 1238 streets: no list 75.4 %%, shipped list 91.8 %%\n\nTrefferquote stieg von 75 auf 92 Prozent\n\n9 von 32 Läufen falsch\n\nRefs: ADR-12\n\nBump to v4\n')"
 H1="$(git -C "$R" rev-parse HEAD)"
 S1="$(git -C "$R" rev-parse --short=7 HEAD)"
 
 FILLER="We looked at the situation carefully and wrote down what happened in the end."
 commit_at "2026-11-12T10:00:00+01:00" "$(printf 'perf: tune\n\n%s %s %s Latency fell from 820 ms to 410 ms. %s %s\n' "$FILLER" "$FILLER" "$FILLER" "$FILLER" "$FILLER")"
 H2="$(git -C "$R" rev-parse HEAD)"
+
+commit_at "2026-11-14T10:00:00+01:00" "$(printf 'perf: wrapped\n\nLatency fell from 820 ms\nto 410 ms after the cache.\n\n- Recall rose to 97.9 %%\n- No metric here\n')"
+H3="$(git -C "$R" rev-parse HEAD)"
 
 commit_at "2026-11-18T23:00:00+01:00" "$(printf 'perf: until day\n\nCut p95 from 900 ms to 450 ms\n')"
 commit_at "2026-11-25T10:00:00+01:00" "$(printf 'fix: later\n\nDropped errors to 0.5 %%\n')"
@@ -54,15 +58,23 @@ check "ADR reference is no record" "$(Q '.quote' | grep -c 'ADR-12' || true)" "0
 check "version bump is no record" "$(Q '.quote' | grep -c 'Bump to v4' || true)" "0"
 
 check "doc under docs/**/research is a doc record" \
-  "$(Q 'select(.kind=="doc") | .ref')" "docs/superpowers/research/x.md@$S1"
+  "$(Q 'select(.kind=="doc" and (.ref|startswith("docs/superpowers/research/x.md"))) | .ref')" "docs/superpowers/research/x.md@$S1"
 check "doc record quote is the line" \
-  "$(Q 'select(.kind=="doc") | .quote')" "In replays, the model gave the wrong number in 9 of 32 runs."
+  "$(Q 'select(.kind=="doc" and (.ref|startswith("docs/superpowers/research/x.md"))) | .quote')" "In replays, the model gave the wrong number in 9 of 32 runs."
 check "same line in src/notes.md is ignored" "$(Q 'select(.kind=="doc") | .ref' | grep -c 'src/notes.md' || true)" "0"
+check "doc table row is one quote" \
+  "$(Q 'select(.kind=="doc" and (.ref|startswith("docs/superpowers/research/table.md"))) | .quote')" "| Freiburg | 75.4 % | 91.8 % |"
 
 check "long line yields only the matching sentence" \
   "$(Q 'select(.commits==["'"$H2"'"]) | .quote')" "Latency fell from 820 ms to 410 ms."
 
-check "record fields" "$(Q 'select(.kind=="doc") | keys | join(",")')" "commits,date,id,kind,quote,quote_sha,ref,repo"
+check "hard-wrapped lines are joined into one sentence" \
+  "$(Q 'select(.commits==["'"$H3"'"] and (.quote|startswith("Latency"))) | .quote')" "Latency fell from 820 ms to 410 ms after the cache."
+check "list item with metric is quoted alone" \
+  "$(Q 'select(.commits==["'"$H3"'"] and (.quote|startswith("- Recall"))) | .quote')" "- Recall rose to 97.9 %"
+check "list item without metric is not quoted" "$(Q '.quote' | grep -c 'No metric here' || true)" "0"
+
+check "record fields" "$(Q 'select(.kind=="doc") | keys | join(",")' | sort -u)" "commits,date,id,kind,quote,quote_sha,ref,repo"
 QUOTE="Trefferquote stieg von 75 auf 92 Prozent"
 check "quote_sha is sha256 of the quote" \
   "$(Q 'select(.quote=="'"$QUOTE"'") | .quote_sha')" "$(printf '%s' "$QUOTE" | shasum -a 256 | cut -d' ' -f1)"
