@@ -21,7 +21,7 @@ Zwei Modi. Der Aufruf-Prompt nennt den Modus explizit (`capture` oder `synthesiz
 - Collector: `scripts/commit-collector.sh` (relativ zu diesem Skill).
 - Belegskript: `scripts/evidence-collect.sh --since YYYY-MM-DD [--until YYYY-MM-DD]` (relativ zu diesem Skill) — schreibt wörtliche Zitate aus Commit-Texten, Projekt-Docs und gemergten PRs nach `_career-log/evidence/YYYY-MM.ndjson`. Deterministisch, ohne KI.
 - Belege: `_career-log/evidence/YYYY-MM.ndjson` (Monatsdateien; bestehende Zeilen werden nie geändert).
-- Integrationsbranch: Der Collector liest je Repo `origin/staging`, `origin/dev` oder `origin/main` (erster vorhandener), mit einem 14-Tage-Fenster.
+- Integrationsbranch: Der Collector liest je Repo `origin/staging`, `origin/dev` oder `origin/main` (erster vorhandener), mit einem Fenster von 60 Tagen vor dem letzten verarbeiteten Commit (erster Lauf: 30 Tage); ohne origin-Branch: HEAD.
 
 ## Capture-Modus (Tier 1)
 
@@ -320,8 +320,9 @@ Python · TypeScript · PostgreSQL · LiveKit · Langfuse
    - **Freigabe:** Gibt Tim den Entwurf danach frei („Entwurf freigegeben, einsetzen“),
      synthetisierst du nicht neu: Nur die Schritte 3 und 4 laufen, mit den vorhandenen
      Entwürfen. Hat jemand sie seit dem letzten Lint geändert, vorher Schritt 2 wiederholen.
-3. **Alte Fassung archivieren**, falls vorhanden:
+3. **Alte Fassungen archivieren**, falls vorhanden:
    `mv "/Users/tim/Zettelkasten/_career-log/Merlin Tätigkeiten.md" "/Users/tim/Zettelkasten/_career-log/archive/Merlin Tätigkeiten $(date +%Y-%m-%d-%H%M).md"`
+   und `mv "/Users/tim/Zettelkasten/_career-log/CV-Kandidaten.md" "/Users/tim/Zettelkasten/_career-log/archive/CV-Kandidaten $(date +%Y-%m-%d-%H%M).md"`
 4. **Entwürfe an ihren Platz verschieben:**
    `mv "/Users/tim/Zettelkasten/_career-log/drafts/Merlin Tätigkeiten.md" "/Users/tim/Zettelkasten/_career-log/Merlin Tätigkeiten.md"`
    und `mv /Users/tim/Zettelkasten/_career-log/drafts/CV-Kandidaten.md /Users/tim/Zettelkasten/_career-log/CV-Kandidaten.md`.
