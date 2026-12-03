@@ -190,14 +190,16 @@ contains "origin/dev is used when it is the only integration ref" "$OUT9" 'feat:
 check "origin/dev: checked-out branch is not collected" "$(echo "$OUT9" | grep -c 'wip y' || true)" "0"
 rm -rf "$TMP9"
 
-# The since window is backdated 14 days from last_processed_at: a commit from 10 days
-# before it, not in processed_hashes, is still found.
+# The since window is backdated 60 days from last_processed_at: a commit from 50 days
+# before it, not in processed_hashes, is still found; one from 70 days before is not.
 TMP10="$(mktemp -d)"; mkdir -p "$TMP10/vault/_career-log"
 mk_repo "$TMP10/repos/w"
-GIT_AUTHOR_DATE="2026-05-10T10:00:00+02:00" GIT_COMMITTER_DATE="2026-05-10T10:00:00+02:00" git -C "$TMP10/repos/w" commit -q --allow-empty -m "feat: ten days back"
+GIT_AUTHOR_DATE="2026-03-11T10:00:00+02:00" GIT_COMMITTER_DATE="2026-03-11T10:00:00+02:00" git -C "$TMP10/repos/w" commit -q --allow-empty -m "feat: seventy days back"
+GIT_AUTHOR_DATE="2026-03-31T10:00:00+02:00" GIT_COMMITTER_DATE="2026-03-31T10:00:00+02:00" git -C "$TMP10/repos/w" commit -q --allow-empty -m "feat: fifty days back"
 echo '{"repos":{"w":{"last_processed_at":"2026-05-20T10:00:00+02:00","processed_hashes":[]}}}' > "$TMP10/vault/_career-log/.merlin-cv-tracker-state.json"
 OUT10="$(MERLIN_REPO_BASE="$TMP10/repos" MERLIN_VAULT="$TMP10/vault" MERLIN_AUTHOR="Tim" "$COLLECTOR")"
-contains "window reaches 14 days back from last_processed_at" "$OUT10" 'feat: ten days back'
+contains "window reaches 50 days back from last_processed_at" "$OUT10" 'feat: fifty days back'
+check "window stops before 70 days back" "$(echo "$OUT10" | grep -c 'seventy days back' || true)" "0"
 rm -rf "$TMP10"
 
 echo; echo "PASS=$PASS FAIL=$FAIL"

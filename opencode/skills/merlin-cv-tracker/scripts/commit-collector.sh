@@ -36,13 +36,14 @@ process_repo() {
   local since
   if [[ -n "$last_proc" ]]; then
     # last_processed_at is only a perf PREFILTER, never the dedupe identity — that is
-    # processed_hashes. Invariant: the --since window must stay WIDE ENOUGH that any
-    # commit not yet in processed_hashes still falls inside it. The -14d backdate plus a
-    # stable BOOTSTRAP_SINCE guarantees this for daily runs; a commit is only ever missed
-    # if it falls out of BOTH the window AND the hash cap (impossible at cap 10000/daily).
+    # processed_hashes. The window must be WIDE ENOUGH that a commit not yet in
+    # processed_hashes still falls inside it. Merge commits keep the old committer dates of
+    # the merged branch commits, so a long-lived branch reaches the integration branch with
+    # old dates: 60 days covers the longest gap seen in practice (44 days). Commits merged
+    # more than 60 days after their commit date are still missed.
     local parse_in="${last_proc/Z/+0000}"; parse_in="${parse_in%:*}${parse_in##*:}"
-    # -v-14d MUST come before -f (BSD applies adjustments in arg order); output format is last.
-    since="$(date -j -v-14d -f '%Y-%m-%dT%H:%M:%S%z' "$parse_in" +%Y-%m-%dT%H:%M:%S%z 2>/dev/null || echo "$BOOTSTRAP_SINCE")"
+    # -v-60d MUST come before -f (BSD applies adjustments in arg order); output format is last.
+    since="$(date -j -v-60d -f '%Y-%m-%dT%H:%M:%S%z' "$parse_in" +%Y-%m-%dT%H:%M:%S%z 2>/dev/null || echo "$BOOTSTRAP_SINCE")"
   else
     since="$BOOTSTRAP_SINCE"
   fi
