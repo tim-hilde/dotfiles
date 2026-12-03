@@ -268,5 +268,23 @@ MERLIN_REPO_BASE="$W" MERLIN_VAULT="$V5" MERLIN_GH_ORG= "$COLLECT" --since 2026-
 check "commit body with the same two lines still joins them" \
   "$(jq -r '.quote' "$V5/_career-log/evidence/2026-11.ndjson")" "Street recognition rises from 75.4 % to 91.8 % No numbers here"
 
+D="$TMP/repos6"; V6="$TMP/vault6"; mkdir -p "$D/shared" "$V6/_career-log"
+git -C "$D/shared" init -q -b main
+git -C "$D/shared" config user.name "Tim Hildebrandt"
+git -C "$D/shared" config user.email "tim@example.com"
+printf '# Changelog\n\nTim cut latency from 800 ms to 400 ms.\n' > "$D/shared/CHANGELOG.md"
+git -C "$D/shared" add CHANGELOG.md
+GIT_AUTHOR_DATE="2026-11-10T10:00:00+01:00" GIT_COMMITTER_DATE="2026-11-10T10:00:00+01:00" git -C "$D/shared" commit -q -m "docs: changelog"
+printf '# Changelog\n\nTim cut latency from 800 ms to 400 ms.\n\nLuke dropped errors by 30 %%.\n' > "$D/shared/CHANGELOG.md"
+git -C "$D/shared" add CHANGELOG.md
+GIT_AUTHOR_NAME="Luke Colleague" GIT_AUTHOR_EMAIL="luke@example.com" GIT_AUTHOR_DATE="2026-11-11T10:00:00+01:00" GIT_COMMITTER_DATE="2026-11-11T10:00:00+01:00" git -C "$D/shared" commit -q -m "docs: more changelog"
+printf '# Changelog\n\nTim cut latency from 800 ms to 400 ms.\n\nLuke dropped errors by 30 %%.\n\nTim also shaved 12 %% off startup.\n' > "$D/shared/CHANGELOG.md"
+git -C "$D/shared" add CHANGELOG.md
+GIT_AUTHOR_DATE="2026-11-12T10:00:00+01:00" GIT_COMMITTER_DATE="2026-11-12T10:00:00+01:00" git -C "$D/shared" commit -q -m "docs: tim again"
+MERLIN_REPO_BASE="$D" MERLIN_VAULT="$V6" MERLIN_GH_ORG= "$COLLECT" --since 2026-11-01 >/dev/null
+check "doc quotes only the lines Tim wrote" \
+  "$(jq -r 'select(.kind=="doc") | .quote' "$V6/_career-log/evidence/2026-11.ndjson" | sort | tr '\n' '|')" \
+  "Tim also shaved 12 % off startup.|Tim cut latency from 800 ms to 400 ms.|"
+
 echo; echo "PASS=$PASS FAIL=$FAIL"
 [[ "$FAIL" -eq 0 ]]

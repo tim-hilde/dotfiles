@@ -67,6 +67,15 @@ function flush(   s) {
 END { flush() }
 '
 
+# Prints the file as of a commit with every line not written by MERLIN_AUTHOR
+# blanked out (line positions stay, so paragraph breaks survive).
+own_lines() { # dir hash path
+  git -C "$1" blame --line-porcelain "$2" -- "$3" | AUTHOR_RE="$MERLIN_AUTHOR" awk '
+    /^author / { who = substr($0, 8) }
+    /^author-mail / { who = who " " substr($0, 13) }
+    /^\t/ { print (who ~ ENVIRON["AUTHOR_RE"]) ? substr($0, 2) : "" }'
+}
+
 extract_quotes() { # [perline]
   local sentence
   while IFS= read -r sentence; do
@@ -148,8 +157,8 @@ collect_docs() { # repo dir
     info="${newest["$path"]}"
     hash="${info%%"$US"*}"; info="${info#*"$US"}"
     iso="${info%%"$US"*}"; month="${info#*"$US"}"
-    if ! content="$(git -C "$d" show "$hash:$path" 2>/dev/null | tr -d '\0')"; then
-      echo "merlin-cv-tracker: warning: git show failed for $repo $hash $path" >&2
+    if ! content="$(own_lines "$d" "$hash" "$path" 2>/dev/null | tr -d '\0')"; then
+      echo "merlin-cv-tracker: warning: git blame failed for $repo $hash $path" >&2
       continue
     fi
     while IFS= read -r quote; do
