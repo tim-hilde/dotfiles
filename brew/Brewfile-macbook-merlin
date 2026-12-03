@@ -12,6 +12,7 @@ tap "felixkratz/formulae", "https://github.com/FelixKratz/homebrew-formulae", tr
 tap "finnvoor/tools", trusted: true
 tap "gechr/tap", trusted: true
 tap "get-woke/tap", trusted: true
+tap "hashicorp/tap"
 tap "infisical/get-cli", trusted: true
 tap "j178/tap", trusted: true
 tap "jackielii/tap", trusted: true
@@ -55,8 +56,6 @@ brew "azure-cli"
 brew "gettext"
 # Bourne-Again SHell, a UNIX command interpreter
 brew "bash"
-# C library of Git core methods that is re-entrant and linkable
-brew "libgit2"
 # Clone of cat(1) with syntax highlighting and Git integration
 brew "bat"
 # Bash scripts that integrate bat with various command-line tools
@@ -93,6 +92,8 @@ brew "direnv"
 brew "docker-compose"
 # Select default apps for documents and URL schemes on macOS
 brew "duti"
+# C library of Git core methods that is re-entrant and linkable
+brew "libgit2"
 # Modern, maintained replacement for ls
 brew "eza"
 # Like neofetch, but much faster because written mostly in C
@@ -191,6 +192,8 @@ brew "nmap"
 brew "oath-toolkit"
 # Development kit for the Java programming language
 brew "openjdk"
+# Drop-in replacement for Terraform. Infrastructure as Code Tool
+brew "opentofu"
 # Swiss-army knife of markup format conversion
 brew "pandoc"
 # Pandoc filter for numbering and cross-referencing
@@ -235,6 +238,8 @@ brew "smartmontools"
 brew "speedtest-cli"
 # Cross-shell prompt for astronauts
 brew "starship"
+# CLI for out-of-band management of Kubernetes nodes created by Talos
+brew "talosctl"
 # General purpose fuzzy finder TUI
 brew "television"
 # Send macOS User Notifications from the command-line
@@ -255,6 +260,8 @@ brew "wget"
 brew "whosthere"
 # Access X11 clipboards from the command-line
 brew "xclip"
+# On-device audio transcription using Speech.framework
+brew "yap"
 # JavaScript package manager
 brew "yarn"
 # Blazing fast terminal file manager written in Rust, based on async I/O
@@ -279,10 +286,10 @@ brew "asmvik/formulae/yabai"
 brew "charmbracelet/tap/freeze"
 # A window border system for macOS
 brew "felixkratz/formulae/borders"
-# CLI for on-device speech transcription using Speech.framework
-brew "finnvoor/tools/yap"
 # Detect non-inclusive language in your source code.
 brew "get-woke/tap/woke"
+# Packer
+brew "hashicorp/tap/packer", trusted: true
 # The official Infisical CLI
 brew "infisical/get-cli/infisical"
 # Simple hotkey daemon for macOS, written in Zig
@@ -327,9 +334,13 @@ cask "dockdoor"
 cask "espanso"
 # Screen colour temperature controller
 cask "flux-app"
+# Writing typeface from iA Writer patched with Nerd Fonts developer icons
 cask "font-im-writing-nerd-font"
+# JetBrains Mono patched with Nerd Fonts developer icons
 cask "font-jetbrains-mono-nerd-font"
+# Five monospaced coding families with matching character widths
 cask "font-monaspace"
+# Icon-only font providing Nerd Fonts symbols for terminal fallback
 cask "font-symbols-only-nerd-font"
 # Terminal emulator that uses platform-native UI and GPU acceleration
 cask "ghostty"
