@@ -21,6 +21,7 @@ Zwei Modi. Der Aufruf-Prompt nennt den Modus explizit (`capture` oder `synthesiz
 - Collector: `scripts/commit-collector.sh` (relativ zu diesem Skill).
 - Belegskript: `scripts/evidence-collect.sh --since YYYY-MM-DD [--until YYYY-MM-DD]` (relativ zu diesem Skill) — schreibt wörtliche Zitate aus Commit-Texten, Projekt-Docs und gemergten PRs nach `_career-log/evidence/YYYY-MM.ndjson`. Deterministisch, ohne KI.
 - Belege: `_career-log/evidence/YYYY-MM.ndjson` (Monatsdateien; bestehende Zeilen werden nie geändert).
+- Synthese-Dateien und -Ordner unter `_career-log/`: `CV-Kandidaten.md`, `Kontext.md`, `evidence/`, `drafts/` (Entwürfe, Digests) und `archive/` (frühere Fassungen).
 - Integrationsbranch: Der Collector liest je Repo alle vorhandenen Integrationsbranches (`origin/staging`, `origin/dev`, `origin/main`; git zählt Commits mehrfach erreichbarer Branches nur einmal), mit einem Fenster von 60 Tagen vor dem letzten verarbeiteten Commit (erster Lauf: 30 Tage); ohne origin-Branch: HEAD.
 
 ## Capture-Modus (Tier 1)
@@ -140,11 +141,13 @@ KI-Systeme von der Skizze bis zum Betrieb verantwortet. Sprache: Deutsch.
   oder `Berufliche Projekte.md`: Sie liegen außerhalb der erlaubten Pfade. Rolle,
   Reichweite und Zielrichtung stehen in `Kontext.md`; das Format steht unten vollständig.
 - Arbeitsordner: `/Users/tim/Zettelkasten/_career-log/drafts/` (Entwürfe, Digests) und
-  `/Users/tim/Zettelkasten/_career-log/archive/` (frühere Fassungen). Fehlen sie, mit `mkdir -p` anlegen.
+  `/Users/tim/Zettelkasten/_career-log/archive/` (frühere Fassungen). Fehlen sie, mit `mkdir -p` anlegen. Zu Beginn jedes Laufs alte `drafts/digest-*.md` löschen.
 
 ### Eingaben
 
-Zeitraum: alle Monatsnotizen, oder der Zeitraum, den der Prompt nennt.
+Zeitraum: alle Monatsnotizen, oder der Zeitraum, den der Prompt nennt. `Merlin Tätigkeiten.md`
+deckt immer alle erfassten Monate ab: Ein genannter Zeitraum begrenzt nur, für welche Monate
+neue Digests entstehen. Frühere Projekte fallen nie weg.
 
 1. **Monatsnotizen** `/Users/tim/Zettelkasten/_career-log/YYYY-MM Commit-Log.md`. Pro Einheit
    Kompetenz, Stack, Zusammenfassung und Rohdaten. Die Zusammenfassung sagt, was fachlich
@@ -201,7 +204,7 @@ Digest-Format (Zitate wörtlich, mit Rahmen; keine fertigen CV-Punkte):
 - ev-b2b2b2b2b2 (merlin-spricht, Commit 2c1a3a5, 2026-11-19): „Rosbach on the hold-out voice: whole catalog (A) 97.9 %“ — Hold-out-Messung Rosbach
 ```
 
-Danach liest du alle Digests, führst gleiche Vorhaben über die Monate zusammen und
+Danach liest du alle Digests dieses Laufs (nur diese), führst gleiche Vorhaben über die Monate zusammen und
 schreibst daraus die beiden Entwürfe. Bis 2 Monate arbeitest du direkt aus den Eingaben.
 
 ### Inhaltsregeln
@@ -214,13 +217,13 @@ schreibst daraus die beiden Entwürfe. Bis 2 Monate arbeitest du direkt aus den 
 - **Punkte ohne Zahl sind erlaubt**, wenn sie Verantwortung, Architektur oder ein
   ausgeliefertes Ergebnis zeigen. Ihre Fußnote zeigt dann auf einen `pr-title`- oder
   Commit-Beleg. Architekturarbeit nicht weglassen, nur weil sie keine Zahl hat.
-- **Jede Zahl steht wörtlich in einem Fußnotenzitat des Punkts oder in `Kontext.md`.**
+- **Jede Zahl steht wörtlich in einem Fußnotenzitat des Punkts (Beleg oder `kontext`).** Eine Zahl aus `Kontext.md` zählt nur, wenn der Punkt sie über eine `kontext`-Fußnote zitiert.
   Dezimalkomma statt -punkt und Tausenderpunkt sind erlaubt, ebenso Runden auf eine ganze
   Zahl; sonst nichts ändern, nichts ausrechnen.
 - **Eine Zahl behält ihren Rahmen** aus dem Zitat: „im Benchmark über 1.238 Straßen“, „im
   Testset“, „in der Produktion vom … bis …“, Ort oder Kunde. Ein Benchmark-Wert erscheint
   nie als Produktionswert.
-- **Keine Code-Umfangszahlen** (Zeilen, Dateien, Commits) als Wirkung.
+- **Keine Code-Umfangszahlen** (Zeile/Zeilen, Datei/Dateien, Commit/Commits, line, file) als Wirkung.
 - **Rollenwörter** wie „eigenverantwortlich“, „geleitet“, „geführt“ oder „Lead“ nur, wenn
   `Kontext.md` sie deckt. Sonst beschreibt die Rolle, was Tim getan hat
   („Konzeption und Umsetzung“).
@@ -275,7 +278,8 @@ Titel `# CV-Kandidaten (Stand YYYY-MM-DD)` mit dem heutigen Datum, dann:
 - `## Berufserfahrung: Merlin`: höchstens 4 Punkte für den Merlin-Eintrag im Lebenslauf, ohne `- Ergebnis:`.
 - 2–3 Abschnitte `## <Projekt>`: die stärksten Vorhaben für das Zielbild, jeweils mit
   Rollenzeile (Fließtext, keine Überschrift), 3–4 Punkten `- <Aspekt>: …` und `- Ergebnis: …`.
-- `## Tech Stack`: eine Zeile, Stichworte nach Häufigkeit in den Stack-Feldern, getrennt
+- `## Tech Stack`: eine Zeile mit 5–8 Stichworten, den häufigsten ohne Rauschen (keine Einzelfälle,
+  kein Werkzeug-Kleinkram), nach Häufigkeit in den Stack-Feldern, getrennt
   durch ` · `. Zählen:
   `grep -h '^- \*\*Stack\*\*:' /Users/tim/Zettelkasten/_career-log/*Commit-Log.md | sed 's/^- \*\*Stack\*\*: //' | tr ',' '\n' | sed 's/^ *//; s/ *$//' | sort | uniq -c | sort -rn | head -20`
 
@@ -313,8 +317,10 @@ Python · TypeScript · PostgreSQL · LiveKit · Langfuse
    umformulieren oder den richtigen Beleg zitieren, nie eine Zahl ohne Quelle stehen
    lassen: Bei `number` die Zahl streichen oder den Beleg zitieren, der sie wörtlich
    enthält; bei `jargon` oder `identifier` fachlich umschreiben (auch Fehlalarme wie „in
-   der Lage“); bei `footnote` das Zitat wörtlich aus dem Beleg kopieren. Exit 2 heißt
-   falscher Aufruf.
+   der Lage“); bei `footnote` das Zitat wörtlich aus dem Beleg kopieren oder dem Punkt
+   eine Fußnote geben; bei `cap` Punkte bündeln oder kürzen; bei `length` den Punkt auf
+   höchstens 220 Zeichen kürzen; bei `code-volume` Zeilen-, Datei- und Commit-Zahlen
+   streichen. Exit 2 heißt falscher Aufruf.
 
    - **Nur Entwurf:** Verlangt der Prompt nur einen Entwurf, endet der Lauf hier.
    - **Freigabe:** Gibt Tim den Entwurf danach frei („Entwurf freigegeben, einsetzen“),
