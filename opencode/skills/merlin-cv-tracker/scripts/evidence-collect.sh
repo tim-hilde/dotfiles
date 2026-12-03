@@ -15,18 +15,17 @@ EVIDENCE_DIR="$MERLIN_VAULT/_career-log/evidence"
 
 source "$(dirname "${BASH_SOURCE[0]}")/integration-ref.sh"
 
+usage() { echo "usage: evidence-collect.sh --since YYYY-MM-DD [--until YYYY-MM-DD]" >&2; exit 2; }
+
 since=""; until=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --since) since="${2:-}"; shift 2 ;;
     --until) until="${2:-}"; shift 2 ;;
-    *) echo "usage: evidence-collect.sh --since YYYY-MM-DD [--until YYYY-MM-DD]" >&2; exit 2 ;;
+    *) usage ;;
   esac
 done
-if [[ -z "$since" ]]; then
-  echo "usage: evidence-collect.sh --since YYYY-MM-DD [--until YYYY-MM-DD]" >&2
-  exit 2
-fi
+[[ -n "$since" ]] || usage
 
 git_range=(--since="$since 00:00:00")
 [[ -n "$until" ]] && git_range+=(--until="$until 23:59:59")
@@ -92,11 +91,7 @@ fi
 # space separated; pr_version and collected_at are set for pull request records only.
 emit() { # repo kind ref date month hashes quote [pr_version collected_at]
   local repo="$1" kind="$2" ref="$3" date="$4" month="$5" hashes="$6" quote="$7" pr_version="${8:-}" collected_at="${9:-}" id
-  if [[ -n "$pr_version" ]]; then
-    id="ev-$(sha256 "$repo|$kind|$ref|$pr_version|$quote" | cut -c1-10)"
-  else
-    id="ev-$(sha256 "$repo|$kind|$ref|$quote" | cut -c1-10)"
-  fi
+  id="ev-$(sha256 "$repo|$kind|$ref${pr_version:+|$pr_version}|$quote" | cut -c1-10)"
   [[ -n "${known_ids[$id]:-}" ]] && return 0
   known_ids["$id"]=1
   printf '%s\t' "$month"
