@@ -189,9 +189,8 @@
           "redirect_uri": "http://localhost:33421/callback"
         }
       },
-      "grafana": {
+      "merlin-grafana": {
         "type": "local",
-        "disabled": true,
         "command": [
           "env",
           "-u",
