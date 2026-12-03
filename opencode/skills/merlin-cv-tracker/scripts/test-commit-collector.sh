@@ -141,7 +141,7 @@ rm -rf "$TMP5"
 TMP6="$(mktemp -d)"; mkdir -p "$TMP6/_career-log"
 BIG="$(awk 'BEGIN { s = sprintf("%250s", ""); gsub(/ /, "x", s); for (i = 1; i <= 6000; i++) printf "{\"repo\":\"big\",\"hash\":\"%040x\",\"date\":\"2026-05-01T10:00:00+02:00\",\"subject\":\"%s\",\"stat\":\"\"}\n", i, s }')"
 check "test batch exceeds 1 MB" "$(( $(printf '%s' "$BIG" | wc -c) > 1048576 ))" "1"
-printf '%s\n' "$BIG" | MERLIN_VAULT="$TMP6" MERLIN_HASH_CAP=10000 "$CONFIRM" 2>/dev/null || true
+printf '%s\n' "$BIG" | MERLIN_VAULT="$TMP6" "$CONFIRM" 2>/dev/null || true
 check "batch over 1 MB is confirmed" "$(jq '.repos.big.processed_hashes | length' "$TMP6/_career-log/.merlin-cv-tracker-state.json" 2>/dev/null)" "6000"
 rm -rf "$TMP6"
 
@@ -157,6 +157,48 @@ printf '%s\n' "$NEW1" "$NEW2" | MERLIN_VAULT="$TMP7" MERLIN_HASH_CAP=3 "$CONFIRM
 check "cap keeps the newest confirmed hashes" \
   "$(jq -r '.repos.c.processed_hashes | map(.[-2:]) | join(",")' "$TMP7/_career-log/.merlin-cv-tracker-state.json")" "a2,b1,b2"
 rm -rf "$TMP7"
+
+# The collector reads the integration branch on origin, not the checked-out branch.
+mk_repo() { # $1=repo dir
+  mkdir -p "$1"
+  git -C "$1" init -q -b main
+  git -C "$1" config user.name "Tim Hildebrandt"
+  git -C "$1" config user.email "tim@example.com"
+}
+TMP8="$(mktemp -d)"; mkdir -p "$TMP8/vault/_career-log"
+mk_repo "$TMP8/repos/a"
+git -C "$TMP8/repos/a" commit -q --allow-empty -m "chore: base"
+git -C "$TMP8/repos/a" checkout -q -b integ
+git -C "$TMP8/repos/a" commit -q --allow-empty -m "feat: merged work"
+git -C "$TMP8/repos/a" update-ref refs/remotes/origin/staging integ
+git -C "$TMP8/repos/a" checkout -q main
+git -C "$TMP8/repos/a" checkout -q -b feat/x
+git -C "$TMP8/repos/a" commit -q --allow-empty -m "feat: wip feature"
+OUT8="$(MERLIN_REPO_BASE="$TMP8/repos" MERLIN_VAULT="$TMP8/vault" MERLIN_AUTHOR="Tim" "$COLLECTOR")"
+contains "integration branch commit is collected" "$OUT8" 'feat: merged work'
+check "unmerged work on checked-out branch is not collected" "$(echo "$OUT8" | grep -c 'wip feature' || true)" "0"
+rm -rf "$TMP8"
+
+TMP9="$(mktemp -d)"; mkdir -p "$TMP9/vault/_career-log"
+mk_repo "$TMP9/repos/b"
+git -C "$TMP9/repos/b" commit -q --allow-empty -m "feat: on dev"
+git -C "$TMP9/repos/b" update-ref refs/remotes/origin/dev HEAD
+git -C "$TMP9/repos/b" checkout -q -b feat/y
+git -C "$TMP9/repos/b" commit -q --allow-empty -m "feat: wip y"
+OUT9="$(MERLIN_REPO_BASE="$TMP9/repos" MERLIN_VAULT="$TMP9/vault" MERLIN_AUTHOR="Tim" "$COLLECTOR")"
+contains "origin/dev is used when it is the only integration ref" "$OUT9" 'feat: on dev'
+check "origin/dev: checked-out branch is not collected" "$(echo "$OUT9" | grep -c 'wip y' || true)" "0"
+rm -rf "$TMP9"
+
+# The since window is backdated 14 days from last_processed_at: a commit from 10 days
+# before it, not in processed_hashes, is still found.
+TMP10="$(mktemp -d)"; mkdir -p "$TMP10/vault/_career-log"
+mk_repo "$TMP10/repos/w"
+GIT_AUTHOR_DATE="2026-05-10T10:00:00+02:00" GIT_COMMITTER_DATE="2026-05-10T10:00:00+02:00" git -C "$TMP10/repos/w" commit -q --allow-empty -m "feat: ten days back"
+echo '{"repos":{"w":{"last_processed_at":"2026-05-20T10:00:00+02:00","processed_hashes":[]}}}' > "$TMP10/vault/_career-log/.merlin-cv-tracker-state.json"
+OUT10="$(MERLIN_REPO_BASE="$TMP10/repos" MERLIN_VAULT="$TMP10/vault" MERLIN_AUTHOR="Tim" "$COLLECTOR")"
+contains "window reaches 14 days back from last_processed_at" "$OUT10" 'feat: ten days back'
+rm -rf "$TMP10"
 
 echo; echo "PASS=$PASS FAIL=$FAIL"
 [[ "$FAIL" -eq 0 ]]

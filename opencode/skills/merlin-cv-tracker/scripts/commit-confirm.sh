@@ -9,7 +9,7 @@ set -euo pipefail
 # (max committer date seen). Idempotent: re-confirming the same commits is a no-op.
 
 MERLIN_VAULT="${MERLIN_VAULT:-/Users/tim/Zettelkasten}"
-HASH_CAP="${MERLIN_HASH_CAP:-2000}"
+HASH_CAP="${MERLIN_HASH_CAP:-10000}"
 STATE_DIR="$MERLIN_VAULT/_career-log"
 STATE_FILE="$STATE_DIR/.merlin-cv-tracker-state.json"
 

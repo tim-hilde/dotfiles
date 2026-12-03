@@ -13,6 +13,8 @@ MERLIN_AUTHOR="${MERLIN_AUTHOR:-Tim}"
 BOOTSTRAP_SINCE="${MERLIN_BOOTSTRAP_SINCE:-30 days ago}"
 STATE_FILE="$MERLIN_VAULT/_career-log/.merlin-cv-tracker-state.json"
 
+source "$(dirname "${BASH_SOURCE[0]}")/integration-ref.sh"
+
 if [[ -f "$STATE_FILE" ]]; then
   state="$(cat "$STATE_FILE")"
 else
@@ -35,12 +37,12 @@ process_repo() {
   if [[ -n "$last_proc" ]]; then
     # last_processed_at is only a perf PREFILTER, never the dedupe identity — that is
     # processed_hashes. Invariant: the --since window must stay WIDE ENOUGH that any
-    # commit not yet in processed_hashes still falls inside it. The -2d backdate plus a
+    # commit not yet in processed_hashes still falls inside it. The -14d backdate plus a
     # stable BOOTSTRAP_SINCE guarantees this for daily runs; a commit is only ever missed
-    # if it falls out of BOTH the window AND the hash cap (impossible at cap 2000/daily).
+    # if it falls out of BOTH the window AND the hash cap (impossible at cap 10000/daily).
     local parse_in="${last_proc/Z/+0000}"; parse_in="${parse_in%:*}${parse_in##*:}"
-    # -v-2d MUST come before -f (BSD applies adjustments in arg order); output format is last.
-    since="$(date -j -v-2d -f '%Y-%m-%dT%H:%M:%S%z' "$parse_in" +%Y-%m-%dT%H:%M:%S%z 2>/dev/null || echo "$BOOTSTRAP_SINCE")"
+    # -v-14d MUST come before -f (BSD applies adjustments in arg order); output format is last.
+    since="$(date -j -v-14d -f '%Y-%m-%dT%H:%M:%S%z' "$parse_in" +%Y-%m-%dT%H:%M:%S%z 2>/dev/null || echo "$BOOTSTRAP_SINCE")"
   else
     since="$BOOTSTRAP_SINCE"
   fi
@@ -57,7 +59,7 @@ process_repo() {
     jq -c -n --arg repo "$repo" --arg hash "$hash" --arg date "$iso" --arg subject "$subject" --arg stat "$stat" \
       '{repo:$repo, hash:$hash, date:$date, subject:$subject, stat:$stat}'
   done < <(git -C "$d" log --no-merges --author="$MERLIN_AUTHOR" \
-             --since="$since" --pretty=format:'%H%x1f%cI%x1f%s')
+             --since="$since" --pretty=format:'%H%x1f%cI%x1f%s' "$(integration_ref "$d")" --)
 }
 
 collect_all() {
