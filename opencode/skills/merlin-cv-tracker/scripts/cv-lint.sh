@@ -144,10 +144,10 @@ def is_ergebnis: .t | test("^- Ergebnis:");
              | (if (.bullets | length) > 4 then cap(.n; "Berufserfahrung hat \(.bullets | length) Punkte, höchstens 4") else empty end),
                (if any(.bullets[]; is_ergebnis) then cap(.n; "Berufserfahrung hat keinen Ergebnis-Punkt") else empty end)
            end),
-          (if ($proj | length) < 1 or ($proj | length) > 3 then cap($proj[0].n // 1; "\($proj | length) Projektabschnitte, erwartet höchstens 3") else empty end),
+          (if ($proj | length) > 3 then cap($proj[3].n; "\($proj | length) Projektabschnitte, höchstens 3") else empty end),
           ($proj[] | . as $p
             | (if ($p.texts | length) == 0 then cap($p.n; "Rollenzeile fehlt") else empty end),
-              (if ($p.bullets | length) < 3 or ($p.bullets | length) > 4 then cap($p.n; "\($p.bullets | length) Punkte, erwartet 3 bis 4 inklusive Ergebnis") else empty end),
+              (if ([$p.bullets[] | select(is_ergebnis | not)] | length) > 4 then cap($p.n; "mehr als 4 Punkte neben „- Ergebnis:“") else empty end),
               (if ([$p.bullets[] | select(is_ergebnis)] | length) != 1 then cap($p.n; "genau ein Punkt „- Ergebnis: …“ erwartet") else empty end),
               ($p.bullets[] | select(is_ergebnis | not) | select(.t | test("^- [^:]+: ") | not) | cap(.n; "Punkt ohne „<Aspekt>: “"))),
           (if ($tech | length) == 0 then cap(1; "Abschnitt „## Tech Stack“ fehlt")

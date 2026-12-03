@@ -97,6 +97,12 @@ rule_case "Berufserfahrung with 5 bullets" cap "## Berufserfahrung: Merlin"$'\n'
 rule_case "kandidaten without title" cap "# CV-Kandidaten (Stand 2026-12-03)" "# Etwas anderes"
 rule_case "project without role line" cap "Verantwortung für Architektur, Zuverlässigkeit und Betrieb"$'\n' ""
 rule_case "project without Ergebnis" cap "- Ergebnis: Telefonassistent im Einsatz bei über 90 Kommunen[^k1]" "- Zuverlässigkeit: Telefonassistent im Einsatz bei über 90 Kommunen[^k1]"
+ASPECT_OLD="- Krisentelefon: neues Produktprofil"
+ERG_OLD="- Ergebnis: Telefonassistent im Einsatz bei über 90 Kommunen[^k1]"
+clean_case "4 aspects plus Ergebnis" "$ASPECT_OLD" "- Aspekt: a"$'\n'"- Aspekt: b"$'\n'"$ASPECT_OLD"
+rule_case "5 aspects plus Ergebnis" cap "$ASPECT_OLD" "- Aspekt: a"$'\n'"- Aspekt: b"$'\n'"- Aspekt: c"$'\n'"$ASPECT_OLD"
+clean_case "2 project sections" "## Tech Stack" "## Projekt B"$'\n'"Rolle"$'\n'"- Aspekt: a"$'\n'"- Ergebnis: b"$'\n'"## Tech Stack"
+rule_case "4 project sections" cap "## Tech Stack" "## Projekt B"$'\n'"Rolle"$'\n'"- Aspekt: a"$'\n'"- Ergebnis: b"$'\n\n'"## Projekt C"$'\n'"Rolle"$'\n'"- Aspekt: a"$'\n'"- Ergebnis: b"$'\n\n'"## Projekt D"$'\n'"Rolle"$'\n'"- Aspekt: a"$'\n'"- Ergebnis: b"$'\n\n'"## Tech Stack"
 rule_case "Tech Stack missing" cap "## Tech Stack" "## Weiteres"
 
 TITLE="# Merlin — Tätigkeiten (CV-Synthese)"
