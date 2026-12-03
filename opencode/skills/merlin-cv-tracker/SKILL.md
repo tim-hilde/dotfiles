@@ -183,8 +183,9 @@ Zeitraum: alle Monatsnotizen, oder der Zeitraum, den der Prompt nennt.
 
 Ein Kontext reicht dann nicht für alle Einheiten und Belege. Starte **einen Subagent pro
 Monat**, parallel. Jeder bekommt: den Monat, die absoluten Pfade, den
-`evidence-join.sh`-Befehl, die Abschnitte „Gruppierung“ und „Inhaltsregeln“ und das
-Digest-Format unten. Er schreibt
+`evidence-join.sh`-Befehl, den `jq`-Befehl für die Zitate aus „Eingaben“, die Abschnitte
+„Gruppierung“ und „Inhaltsregeln“ und das Digest-Format unten. `<skill-dir>` löst du vorher
+zum absoluten Pfad dieses Skills auf; der Subagent kennt ihn nicht. Er schreibt
 `/Users/tim/Zettelkasten/_career-log/drafts/digest-YYYY-MM.md` und sonst nichts. Steht
 kein Subagent-Werkzeug zur Verfügung, schreibst du die Digests nacheinander selbst.
 
@@ -313,7 +314,12 @@ Python · TypeScript · PostgreSQL · LiveKit · Langfuse
    lassen: Bei `number` die Zahl streichen oder den Beleg zitieren, der sie wörtlich
    enthält; bei `jargon` oder `identifier` fachlich umschreiben (auch Fehlalarme wie „in
    der Lage“); bei `footnote` das Zitat wörtlich aus dem Beleg kopieren. Exit 2 heißt
-   falscher Aufruf. Verlangt der Prompt nur einen Entwurf, endet der Lauf hier.
+   falscher Aufruf.
+
+   - **Nur Entwurf:** Verlangt der Prompt nur einen Entwurf, endet der Lauf hier.
+   - **Freigabe:** Gibt Tim den Entwurf danach frei („Entwurf freigegeben, einsetzen“),
+     synthetisierst du nicht neu: Nur die Schritte 3 und 4 laufen, mit den vorhandenen
+     Entwürfen. Hat jemand sie seit dem letzten Lint geändert, vorher Schritt 2 wiederholen.
 3. **Alte Fassung archivieren**, falls vorhanden:
    `mv "/Users/tim/Zettelkasten/_career-log/Merlin Tätigkeiten.md" "/Users/tim/Zettelkasten/_career-log/archive/Merlin Tätigkeiten $(date +%Y-%m-%d-%H%M).md"`
 4. **Entwürfe an ihren Platz verschieben:**
