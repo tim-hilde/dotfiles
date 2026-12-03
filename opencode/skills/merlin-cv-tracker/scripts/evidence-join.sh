@@ -35,7 +35,7 @@ def local_month:
     | ((($c.t + "Z") | fromdateiso8601) - $offset) | localtime | strftime("%Y-%m")
   end;
 
-def raw_line: "^> - `[^`]+` `(?<h>[0-9a-f]{7,})` ";
+def raw_line: "^> - `(?<r>[^`]+)` `(?<h>[0-9a-f]{7,})` ";
 
 (split("\n") | map(sub("\r$"; ""))
  | reduce .[] as $line ({day: null, units: []};
@@ -43,9 +43,11 @@ def raw_line: "^> - `[^`]+` `(?<h>[0-9a-f]{7,})` ";
      elif ($line | test("^### ")) then
        ([$line | capture("^### (?<title>.*?)\\s+\\((?<repo>[^()]*)\\)\\s*$")][0]
           // {title: ($line[4:] | sub("\\s+$"; "")), repo: ""}) as $h
-       | .units += [{month: $month, day: .day, repo: $h.repo, title: $h.title, hashes: []}]
+       | .units += [{month: $month, day: .day, repo: $h.repo, title: $h.title, hashes: [], pairs: []}]
      elif (($line | test(raw_line)) and (.units | length) > 0) then
-       .units[-1].hashes += [$line | capture(raw_line) | .h[:7]]
+       ($line | capture(raw_line)) as $c
+       | .units[-1].hashes += [$c.h[:7]]
+       | .units[-1].pairs += [[$c.r, $c.h[:7]]]
      else . end)
  | .units | map(.hashes |= unique)) as $units
 | ($ev
@@ -56,7 +58,7 @@ def raw_line: "^> - `[^`]+` `(?<h>[0-9a-f]{7,})` ";
 | ($ev | map(select((has("pr_version") | not) or .pr_version == $latest[.repo + "|" + .ref]))
         | map(. + {prefixes: [.commits[] | .[:7]]})) as $records
 | ($units | map(. as $u
-    | $u + {evidence: ([$records[] | select(.repo == $u.repo and any(.prefixes[]; . as $p | $u.hashes | index([$p]) != null)) | .id] | unique)})) as $joined
+    | $u | del(.pairs) | . + {evidence: ([$records[] | select(. as $r | any(.prefixes[]; . as $p | $u.pairs | index([[$r.repo, $p]]) != null)) | .id] | unique)})) as $joined
 | ($joined | map(.evidence[]) | unique) as $linked
 | $joined[],
   {month: $month, unlinked: ([$records[] | select((.date | local_month) == $month and (.id | IN($linked[]) | not)) | .id] | unique)}

@@ -36,6 +36,11 @@ type: career-log
 > Rohdaten (nicht editieren) — 1 Commit:
 > - ${BT}merlin-dashboard${BT} ${BT}ccccccc${BT} 2026-11-05 — feat(k): three (1 file changed, 1 insertion(+))
 
+### Mehrere Repos (merlin-spricht, merlin-dashboard)
+> Rohdaten (nicht editieren) — 2 Commits:
+> - ${BT}merlin-spricht${BT} ${BT}fffffff${BT} 2026-11-05 — feat(m): five (1 file changed, 1 insertion(+))
+> - ${BT}merlin-dashboard${BT} ${BT}1234567${BT} 2026-11-05 — feat(m): six (1 file changed, 1 insertion(+))
+
 ### Unbelegt (merlin-dashboard)
 > Rohdaten (nicht editieren) — 1 Commit:
 > - ${BT}merlin-dashboard${BT} ${BT}eeeeeee${BT} 2026-11-05 — chore: four (1 file changed, 1 insertion(+))
@@ -47,6 +52,8 @@ cat > "$LOG/evidence/2026-11.ndjson" <<'EOF'
 {"id":"ev-3333333333","repo":"merlin-dashboard","kind":"pr","ref":"PR#9","date":"2026-11-05T09:00:00Z","commits":["ccccccc2222222222222222222222222222222222"],"quote":"q2 old","quote_sha":"x","pr_version":"v1","collected_at":"2026-12-01T10:00:00Z"}
 {"id":"ev-4444444444","repo":"merlin-dashboard","kind":"commit","ref":"9999999","date":"2026-11-20","commits":["9999999444444444444444444444444444444444"],"quote":"q4","quote_sha":"x"}
 {"id":"ev-5555555555","repo":"merlin-dashboard","kind":"commit","ref":"aaaaaaa","date":"2026-11-02","commits":["aaaaaaa5555555555555555555555555555555555"],"quote":"q5 same short hash, other repo","quote_sha":"x"}
+{"id":"ev-7777777777","repo":"merlin-spricht","kind":"commit","ref":"fffffff","date":"2026-11-05","commits":["fffffff7777777777777777777777777777777777"],"quote":"q7","quote_sha":"x"}
+{"id":"ev-8888888888","repo":"merlin-dashboard","kind":"commit","ref":"1234567","date":"2026-11-05","commits":["12345678888888888888888888888888888888888"],"quote":"q8","quote_sha":"x"}
 EOF
 cat > "$LOG/evidence/2026-12.ndjson" <<'EOF'
 {"id":"ev-6666666666","repo":"merlin-schreibt","kind":"pr","ref":"PR#3","date":"2026-12-01T08:00:00Z","commits":["bbbbbbb6666666666666666666666666666666666"],"quote":"q6 PR merged in December, commit in a November unit","quote_sha":"x","pr_version":"v1","collected_at":"2026-12-03T10:00:00Z"}
@@ -65,9 +72,10 @@ expect_exit() { # name code args...
 run --month 2026-11
 EXPECTED='{"month":"2026-11","day":"2026-11-02","repo":"merlin-schreibt","title":"Abfallkalender (Straßen) – Parser","hashes":["aaaaaaa","bbbbbbb"],"evidence":["ev-1111111111","ev-6666666666"]}
 {"month":"2026-11","day":"2026-11-05","repo":"merlin-dashboard","title":"Krisen-Dashboard","hashes":["ccccccc"],"evidence":["ev-2222222222"]}
+{"month":"2026-11","day":"2026-11-05","repo":"merlin-spricht, merlin-dashboard","title":"Mehrere Repos","hashes":["1234567","fffffff"],"evidence":["ev-7777777777","ev-8888888888"]}
 {"month":"2026-11","day":"2026-11-05","repo":"merlin-dashboard","title":"Unbelegt","hashes":["eeeeeee"],"evidence":[]}
 {"month":"2026-11","unlinked":["ev-4444444444","ev-5555555555"]}'
-check "units link to evidence, stale pr_version dropped, other repo not linked, rest unlinked" "$EXPECTED"
+check "units link to evidence, stale pr_version dropped, other repo not linked, rest unlinked; multi-repo heading links evidence of both repos" "$EXPECTED"
 
 expect_exit "missing monthly note exits 2" 2 --month 2026-10
 expect_exit "no arguments exits 2" 2
