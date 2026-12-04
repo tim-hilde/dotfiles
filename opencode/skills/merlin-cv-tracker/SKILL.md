@@ -21,7 +21,7 @@ Zwei Modi. Der Aufruf-Prompt nennt den Modus explizit (`capture` oder `synthesiz
 - Collector: `scripts/commit-collector.sh` (relativ zu diesem Skill).
 - Belegskript: `scripts/evidence-collect.sh --since YYYY-MM-DD [--until YYYY-MM-DD]` (relativ zu diesem Skill) — schreibt wörtliche Zitate aus Commit-Texten, Projekt-Docs und gemergten PRs nach `_career-log/evidence/YYYY-MM.ndjson`. Deterministisch, ohne KI.
 - Belege: `_career-log/evidence/YYYY-MM.ndjson` (Monatsdateien; bestehende Zeilen werden nie geändert).
-- Synthese-Dateien und -Ordner unter `_career-log/`: `CV-Kandidaten.md`, `Kontext.md`, `evidence/` und `drafts/` (Entwürfe, Digests).
+- Synthese-Dateien und -Ordner unter `_career-log/`: `Kontext.md`, `evidence/` und `drafts/` (Entwürfe, Digests).
 - Integrationsbranch: Der Collector liest je Repo alle vorhandenen Integrationsbranches (`origin/staging`, `origin/dev`, `origin/main`; git zählt Commits mehrfach erreichbarer Branches nur einmal), mit einem Fenster von 60 Tagen vor dem letzten verarbeiteten Commit (erster Lauf: 30 Tage); ohne origin-Branch: HEAD.
 
 ## Capture-Modus (Tier 1)
@@ -121,13 +121,12 @@ type: career-log
 
 ## Synthesize-Modus (Tier 2)
 
-Ziel: aus Monatsnotizen, Belegen und Kontextkarte zwei Ergebnisdateien bauen, die im
-Erstscreening eines Recruiters überzeugen: kurze Punkte mit belegter Wirkung, nach
+Ziel: aus Monatsnotizen, Belegen und Kontextkarte die Ergebnisdatei
+`/Users/tim/Zettelkasten/_career-log/Merlin Tätigkeiten.md` bauen, die im
+Erstscreening eines Recruiters überzeugt: kurze Punkte mit belegter Wirkung, nach
 Projekten geordnet, ohne Code-Namen. Zielbild ist ein Senior AI/LLM Engineer, der
-KI-Systeme von der Skizze bis zum Betrieb verantwortet. Sprache: Deutsch.
-
-- `/Users/tim/Zettelkasten/_career-log/Merlin Tätigkeiten.md`: alle Projekte, wird bei jeder Synthese komplett neu geschrieben.
-- `/Users/tim/Zettelkasten/_career-log/CV-Kandidaten.md`: Auswahl im Format von Tims Lebenslauf, zum Übertragen von Hand.
+KI-Systeme von der Skizze bis zum Betrieb verantwortet. Sprache: Deutsch. Die Datei
+enthält alle Projekte und wird bei jeder Synthese komplett neu geschrieben.
 
 `Lebenslauf.md` und `Berufliche Projekte.md` werden nicht verändert.
 
@@ -204,7 +203,7 @@ Digest-Format (Zitate wörtlich, mit Rahmen; keine fertigen CV-Punkte):
 ```
 
 Danach liest du alle Digests dieses Laufs (nur diese), führst gleiche Vorhaben über die Monate zusammen und
-schreibst daraus die beiden Entwürfe. Bis 2 Monate arbeitest du direkt aus den Eingaben.
+schreibst daraus den Entwurf. Bis 2 Monate arbeitest du direkt aus den Eingaben.
 
 ### Inhaltsregeln
 
@@ -239,8 +238,8 @@ schreibst daraus die beiden Entwürfe. Bis 2 Monate arbeitest du direkt aus den 
   der Originalsprache, ohne jede Änderung. Bei `Kontext.md` steht es wörtlich dort.
 - `<Freitext>` nennt die Quelle: Repo, `Commit <kurzhash>`, `PR #<n>` oder Dokumentpfad, Datum.
 - `<id>` ist die Beleg-ID (`ev-` + 10 Hex-Zeichen) oder `kontext`.
-- Labels sind je Datei eindeutig: `e1`, `e2`, … für Belege, `k1`, … für `Kontext.md`.
-  Die Fußnoten stehen gesammelt am Dateiende, jede Datei hat ihre eigenen.
+- Labels sind eindeutig: `e1`, `e2`, … für Belege, `k1`, … für `Kontext.md`.
+  Die Fußnoten stehen gesammelt am Dateiende.
 
 ### Format Merlin Tätigkeiten
 
@@ -271,46 +270,12 @@ type: career-log
 [^e3]: „feat(krise): documents and websites for only this Lage or for all Lagen“ — merlin-dashboard, PR #926 (ev-c3c3c3c3c3)
 ```
 
-### Format CV-Kandidaten
-
-Titel `# CV-Kandidaten (Stand YYYY-MM-DD)` mit dem heutigen Datum, dann:
-- `## Berufserfahrung: Merlin`: höchstens 4 Punkte für den Merlin-Eintrag im Lebenslauf, ohne `- Ergebnis:`.
-- 2–3 Abschnitte `## <Projekt>`: die stärksten Vorhaben für das Zielbild, jeweils mit
-  Rollenzeile (Fließtext, keine Überschrift), 3–4 Punkten `- <Aspekt>: …` und `- Ergebnis: …`.
-- `## Tech Stack`: eine Zeile mit 5–8 Stichworten, den häufigsten ohne Rauschen (keine Einzelfälle,
-  kein Werkzeug-Kleinkram), nach Häufigkeit in den Stack-Feldern, getrennt
-  durch ` · `. Zählen:
-  `grep -h '^- \*\*Stack\*\*:' /Users/tim/Zettelkasten/_career-log/*Commit-Log.md | sed 's/^- \*\*Stack\*\*: //' | tr ',' '\n' | sed 's/^ *//; s/ *$//' | sort | uniq -c | sort -rn | head -20`
-
-```markdown
-# CV-Kandidaten (Stand 2026-12-03)
-
-## Berufserfahrung: Merlin
-- Weiterentwicklung und Betrieb einer KI-Plattform für Kommunalverwaltungen, im Einsatz bei über 90 Kommunen[^k1]
-
-## Produktiver KI-Telefonassistent für Kommunalverwaltungen
-Verantwortung für Architektur, Zuverlässigkeit und Betrieb
-- Spracherkennung: Trefferquote für Straßennamen in Freiburg von 75,4 % auf 91,8 % gesteigert (Benchmark über 1.238 Straßen); in Rosbach 97,9 % mit vollständigem Straßenkatalog[^e1][^e2]
-- Krisentelefon: neues Produktprofil für Krisenlagen konzipiert und umgesetzt, vom Datenmodell über Dashboard und Wissensverwaltung bis zur Auswertung[^e3]
-- Ergebnis: Telefonassistent im Einsatz bei über 90 Kommunen[^k1]
-
-## Tech Stack
-Python · TypeScript · PostgreSQL · LiveKit · Langfuse
-
-[^e1]: „Measured on 1238 streets: no list 75.4 %, shipped list 91.8 %“ — merlin-spricht, Commit 1a7e9eb, 2026-11-18 (ev-a1a1a1a1a1)
-[^e2]: „Rosbach on the hold-out voice: whole catalog (A) 97.9 %“ — merlin-spricht, Commit 2c1a3a5, 2026-11-19 (ev-b2b2b2b2b2)
-[^e3]: „feat(krise): documents and websites for only this Lage or for all Lagen“ — merlin-dashboard, PR #926 (ev-c3c3c3c3c3)
-[^k1]: „im Einsatz bei über 90 Kommunen“ — Kontext.md (kontext)
-```
-
 ### Ablauf
 
-1. **Entwürfe schreiben** (direkter Datei-Write, absoluter Pfad):
-   `/Users/tim/Zettelkasten/_career-log/drafts/Merlin Tätigkeiten.md` und
-   `/Users/tim/Zettelkasten/_career-log/drafts/CV-Kandidaten.md`.
-2. **Prüfen und korrigieren, bis beide Aufrufe mit Exit 0 enden:**
-   - `bash <skill-dir>/scripts/cv-lint.sh --profile taetigkeiten "/Users/tim/Zettelkasten/_career-log/drafts/Merlin Tätigkeiten.md"`
-   - `bash <skill-dir>/scripts/cv-lint.sh --profile kandidaten /Users/tim/Zettelkasten/_career-log/drafts/CV-Kandidaten.md`
+1. **Entwurf schreiben** (direkter Datei-Write, absoluter Pfad):
+   `/Users/tim/Zettelkasten/_career-log/drafts/Merlin Tätigkeiten.md`.
+2. **Prüfen und korrigieren, bis der Aufruf mit Exit 0 endet:**
+   `bash <skill-dir>/scripts/cv-lint.sh "/Users/tim/Zettelkasten/_career-log/drafts/Merlin Tätigkeiten.md"`
 
    Jeder Verstoß ist eine Zeile `<datei>:<zeile>: <regel>: <detail>`. Korrigieren heißt
    umformulieren oder den richtigen Beleg zitieren, nie eine Zahl ohne Quelle stehen
@@ -323,8 +288,7 @@ Python · TypeScript · PostgreSQL · LiveKit · Langfuse
 
    - **Nur Entwurf:** Verlangt der Prompt nur einen Entwurf, endet der Lauf hier.
    - **Freigabe:** Gibt Tim den Entwurf danach frei („Entwurf freigegeben, einsetzen“),
-     synthetisierst du nicht neu: Nur Schritt 3 läuft, mit den vorhandenen
-     Entwürfen. Hat jemand sie seit dem letzten Lint geändert, vorher Schritt 2 wiederholen.
-3. **Entwürfe an ihren Platz verschieben** (ersetzt die bisherigen Fassungen, ohne Archiv):
-   `mv "/Users/tim/Zettelkasten/_career-log/drafts/Merlin Tätigkeiten.md" "/Users/tim/Zettelkasten/_career-log/Merlin Tätigkeiten.md"`
-   und `mv /Users/tim/Zettelkasten/_career-log/drafts/CV-Kandidaten.md /Users/tim/Zettelkasten/_career-log/CV-Kandidaten.md`.
+     synthetisierst du nicht neu: Nur Schritt 3 läuft, mit dem vorhandenen
+     Entwurf. Hat jemand ihn seit dem letzten Lint geändert, vorher Schritt 2 wiederholen.
+3. **Entwurf an seinen Platz verschieben** (ersetzt die bisherige Fassung, ohne Archiv):
+   `mv "/Users/tim/Zettelkasten/_career-log/drafts/Merlin Tätigkeiten.md" "/Users/tim/Zettelkasten/_career-log/Merlin Tätigkeiten.md"`.

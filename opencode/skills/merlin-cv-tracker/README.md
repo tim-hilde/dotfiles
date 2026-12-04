@@ -10,7 +10,7 @@ zu CV-Bullets synthetisieren (Tier 2).
 - `scripts/integration-ref.sh` — liefert je Repo alle vorhandenen Integrationsbranches (`origin/staging`, `origin/dev`, `origin/main`; nur ohne einen davon HEAD); vom Collector und vom Belegskript genutzt.
 - `scripts/evidence-collect.sh` — sammelt wörtliche Zitate aus Commit-Texten, Projekt-Docs und gemergten PRs nach `_career-log/evidence/YYYY-MM.ndjson` (`--since YYYY-MM-DD [--until YYYY-MM-DD]`).
 - `scripts/evidence-join.sh` — verknüpft die Einheiten einer Monatsnotiz (`--month YYYY-MM`) über (Repo, Hash) der Rohdaten-Zeilen mit den Belegen; nicht zugeordnete Belege landen unter `unlinked`.
-- `scripts/cv-lint.sh` — prüft CV-Dateien (`--profile taetigkeiten|kandidaten`) auf Zahlen ohne Beleg und Fachjargon.
+- `scripts/cv-lint.sh` — prüft `Merlin Tätigkeiten.md` (`cv-lint.sh <datei>`) auf Zahlen ohne Beleg und Fachjargon.
 - `scripts/run-capture.sh` — launchd-Wrapper (Modell gepinnt: `anthropic/claude-sonnet-4-6`). Ablauf: `git fetch` in allen Repos, KI-Lauf, danach immer `evidence-collect.sh --since <60 Tage zurück>`. Exit-Code: der des KI-Laufs, sonst der des Belegskripts.
 - `com.tim.merlin-cv-tracker.plist` — Cron-Definition (täglich 20:00).
 

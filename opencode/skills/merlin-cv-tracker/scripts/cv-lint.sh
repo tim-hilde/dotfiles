@@ -2,22 +2,20 @@
 set -euo pipefail
 
 # Checks a CV draft against the rules in the cv-tracker skill. Deterministic, no LLM.
-# Usage: cv-lint.sh --profile taetigkeiten|kandidaten <datei>
+# Usage: cv-lint.sh <datei>
 # Prints one line per violation: <datei>:<zeile>: <regel>: <detail>
 # Exit 0 clean, 1 violations, 2 usage error.
 
 MERLIN_VAULT="${MERLIN_VAULT:-/Users/tim/Zettelkasten}"
-usage() { echo "usage: cv-lint.sh --profile taetigkeiten|kandidaten <datei>" >&2; exit 2; }
+usage() { echo "usage: cv-lint.sh <datei>" >&2; exit 2; }
 
-profile=""; file=""
+file=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --profile) profile="${2:-}"; shift 2 || usage ;;
     -*) usage ;;
     *) if [[ -n "$file" ]]; then usage; fi; file="$1"; shift ;;
   esac
 done
-[[ "$profile" == taetigkeiten || "$profile" == kandidaten ]] || usage
 [[ -n "$file" && -f "$file" ]] || usage
 
 shopt -s nullglob
@@ -80,15 +78,12 @@ def is_ergebnis: .t | test("^- Ergebnis:");
               else "text" end)}
     | if .kind == "heading" then . + ([.t | capture("^(?<h>#+)\\s+(?<x>.*)$")] | .[0] | {level: (.h | length), text: .x}) else . end]) as $items
 | (reduce $items[] as $it ([];
-    if $it.kind == "heading" then . + [$it + {bullets: [], texts: []}]
+    if $it.kind == "heading" then . + [$it + {bullets: []}]
     elif length == 0 then .
     elif $it.kind == "bullet" then .[length - 1].bullets += [$it]
-    elif $it.kind == "text" then .[length - 1].texts += [$it]
     else . end)) as $secs
-| ($secs | map(select(.level == 2 and .text == "Tech Stack") | .texts[].n)) as $tech_lines
-| (if $profile == "kandidaten" then "^CV-Kandidaten \\(Stand \\d{4}-\\d{2}-\\d{2}\\)$" else null end) as $title_re
 | ("Merlin — Tätigkeiten (CV-Synthese)" | norm) as $title_t
-| def is_title: .level == 1 and (if $profile == "kandidaten" then (.text | test($title_re)) else ((.text | norm) == $title_t) end);
+| def is_title: .level == 1 and ((.text | norm) == $title_t);
   def parse_fn:
     ([.t | capture("^\\[\\^(?<label>[^\\]]+)\\]:\\s*(?<rest>.*)$")][0]) as $c
     | ([$c.rest | capture("^„(?<quote>.*)“ — (?<free>.*)\\((?<id>[^()]*)\\)\\s*$")][0]) as $p
@@ -117,11 +112,9 @@ def is_ergebnis: .t | test("^- Ergebnis:");
         | (
             (if $it.kind == "bullet" and ($labels | length) == 0 then v("footnote"; "Punkt ohne Fußnote") else empty end),
             ($labels[] | select($defs[.] == null) | v("footnote"; "Marker [^\(.)] ohne Definition")),
-            (if ($tech_lines | index($it.n)) then empty else
-              (if ($x | test("\u0060")) then v("identifier"; "Backtick") else empty end),
-              ($x | match("[\\p{L}\\p{N}]+_[\\p{L}\\p{N}_]+"; "g") | v("identifier"; "snake_case: \(.string)")),
-              ($x | match("\\b[a-z]{2,}(?:[A-Z][a-z0-9]+)+\\b"; "g") | v("identifier"; "lowerCamelCase: \(.string)"))
-            end),
+            (if ($x | test("\u0060")) then v("identifier"; "Backtick") else empty end),
+            ($x | match("[\\p{L}\\p{N}]+_[\\p{L}\\p{N}_]+"; "g") | v("identifier"; "snake_case: \(.string)")),
+            ($x | match("\\b[a-z]{2,}(?:[A-Z][a-z0-9]+)+\\b"; "g") | v("identifier"; "lowerCamelCase: \(.string)")),
             ($x | match("(?<![\\p{L}\\p{N}_])(?:Lagen|Lage|Recourse|ForwardTask|Outside-Judge|LARP|Rung|Sprosse|Supervisor-Leg|Staff-Leg|System 1|Twins|Flavor|StellenDirectory)(?![\\p{L}\\p{N}_])"; "g")
               | v("jargon"; .string)),
             (if $it.kind == "bullet" then
@@ -133,29 +126,7 @@ def is_ergebnis: .t | test("^- Ergebnis:");
               | v("number"; "\(.s) steht nicht in den Fußnotenzitaten dieses Punkts"))
           )]) as $item_violations
 
-  | def capK:
-      ($secs | map(select(.level == 2 and .text == "Berufserfahrung: Merlin"))) as $be
-      | ($secs | map(select(.level == 2 and .text == "Tech Stack"))) as $tech
-      | ($secs | map(select(.level == 2 and .text != "Berufserfahrung: Merlin" and .text != "Tech Stack"))) as $proj
-      | [ (if ($secs | length) == 0 or ($secs[0] | is_title | not) then cap($secs[0].n // 1; "Titel „# CV-Kandidaten (Stand YYYY-MM-DD)“ fehlt als erste Überschrift") else empty end),
-          (if ($be | length) == 0 then cap(1; "Abschnitt „## Berufserfahrung: Merlin“ fehlt")
-           else $be[0]
-             | (if (.bullets | length) > 4 then cap(.n; "Berufserfahrung hat \(.bullets | length) Punkte, höchstens 4") else empty end),
-               (if any(.bullets[]; is_ergebnis) then cap(.n; "Berufserfahrung darf keinen Ergebnis-Punkt haben") else empty end)
-           end),
-          (if ($proj | length) > 3 then cap($proj[3].n; "\($proj | length) Projektabschnitte, höchstens 3") else empty end),
-          ($proj[] | . as $p
-            | (if ($p.texts | length) == 0 then cap($p.n; "Rollenzeile fehlt") else empty end),
-              (if ([$p.bullets[] | select(is_ergebnis | not)] | length) > 4 then cap($p.n; "mehr als 4 Punkte neben „- Ergebnis:“") else empty end),
-              (if ([$p.bullets[] | select(is_ergebnis)] | length) != 1 then cap($p.n; "genau ein Punkt „- Ergebnis: …“ erwartet") else empty end),
-              ($p.bullets[] | select(is_ergebnis | not) | select(.t | test("^- [^:]+: ") | not) | cap(.n; "Punkt ohne „<Aspekt>: “"))),
-          (if ($tech | length) == 0 then cap(1; "Abschnitt „## Tech Stack“ fehlt")
-           else $tech[0]
-             | (if (.texts | length) != 1 or (.bullets | length) > 0 or ((.texts[0].t // "") | contains(" · ") | not)
-                then cap(.n; "Tech Stack braucht genau eine Zeile mit Stichworten, getrennt durch „ · “") else empty end)
-           end) ];
-
-  def capT:
+  | def capT:
       [range(0; $secs | length) | select($secs[.].level == 1 and ($secs[.] | is_title | not))] as $bi
       | [ (if ($secs | length) == 0 or ($secs[0] | is_title | not) then cap($secs[0].n // 1; "Titel „# Merlin — Tätigkeiten (CV-Synthese)“ fehlt als erste Überschrift") else empty end),
           (if ($bi | length) > 15 then cap($secs[$bi[15]].n; "\($bi | length) Projektblöcke, höchstens 15") else empty end),
@@ -168,14 +139,14 @@ def is_ergebnis: .t | test("^- Ergebnis:");
               (if ([$bullets[] | select(is_ergebnis | not)] | length) > 6 then cap($n; "mehr als 6 Punkte neben „- Ergebnis:“") else empty end),
               (if ([$bullets[] | select(is_ergebnis)] | length) > 1 then cap($n; "mehr als ein „- Ergebnis:“") else empty end)) ];
 
-  ($item_violations + $fn_violations + (if $profile == "kandidaten" then capK else capT end))
+  ($item_violations + $fn_violations + capT)
   | sort_by(.line)
   | .[]
   | "\($file):\(.line): \(.rule): \(.detail)"
 JQ
 )"
 
-out="$(jq -R -s -r --arg profile "$profile" --arg file "$file" \
+out="$(jq -R -s -r --arg file "$file" \
   --rawfile ctx "$context_file" --slurpfile ev <(evidence_json) "$JQ_PROGRAM" "$file")"
 if [[ -n "$out" ]]; then
   printf '%s\n' "$out"
