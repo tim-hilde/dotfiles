@@ -38,7 +38,7 @@ if [[ -z "$since" ]]; then
   base="$run_day"
   if [[ -f "$LAST_RUN_FILE" ]]; then
     last_run="$(< "$LAST_RUN_FILE")"
-    if [[ "$last_run" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then base="$last_run"
+    if [[ "$last_run" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] && date -j -f %Y-%m-%d "$last_run" +%s >/dev/null 2>&1; then base="$last_run"
     else echo "merlin-cv-tracker: warning: ignoring malformed $LAST_RUN_FILE" >&2; fi
   fi
   since="$(date -j -f %Y-%m-%d "$base" -v-60d +%Y-%m-%d)"
