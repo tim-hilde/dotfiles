@@ -3,7 +3,10 @@ set -euo pipefail
 
 # Extracts metric quotes verbatim from commit messages and project docs into
 # $MERLIN_VAULT/_career-log/evidence/YYYY-MM.ndjson. Deterministic, no LLM.
-# Usage: evidence-collect.sh --since YYYY-MM-DD [--until YYYY-MM-DD]
+# Usage: evidence-collect.sh [--since YYYY-MM-DD] [--until YYYY-MM-DD]
+# Without --since the search starts 60 days before the last successful default
+# run (evidence/.last-run), so a pause of any length is caught up. Only a run
+# without --since and --until moves that date; backfills never do.
 
 MERLIN_REPO_BASE="${MERLIN_REPO_BASE:-/Users/tim/code/Merlin}"
 MERLIN_VAULT="${MERLIN_VAULT:-/Users/tim/Zettelkasten}"
@@ -12,20 +15,34 @@ MERLIN_GH_LOGIN="${MERLIN_GH_LOGIN:-tim-hilde}"
 # no ":" here: an explicitly empty MERLIN_GH_ORG disables the pull request part
 MERLIN_GH_ORG="${MERLIN_GH_ORG-Merlin-Digital-Solutions}"
 EVIDENCE_DIR="$MERLIN_VAULT/_career-log/evidence"
+LAST_RUN_FILE="$EVIDENCE_DIR/.last-run"
 
 source "$(dirname "${BASH_SOURCE[0]}")/integration-ref.sh"
 
-usage() { echo "usage: evidence-collect.sh --since YYYY-MM-DD [--until YYYY-MM-DD]" >&2; exit 2; }
+usage() { echo "usage: evidence-collect.sh [--since YYYY-MM-DD] [--until YYYY-MM-DD]" >&2; exit 2; }
 
-since=""; until=""
+since=""; until=""; since_given=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --since) since="${2:-}"; shift 2 || usage ;;
+    --since) since="${2:-}"; since_given=1; shift 2 || usage ;;
     --until) until="${2:-}"; shift 2 || usage ;;
     *) usage ;;
   esac
 done
-[[ -n "$since" ]] || usage
+(( ! since_given )) || [[ -n "$since" ]] || usage
+
+run_day="$(date +%Y-%m-%d)"
+default_run=0
+[[ -z "$since" && -z "$until" ]] && default_run=1
+if [[ -z "$since" ]]; then
+  base="$run_day"
+  if [[ -f "$LAST_RUN_FILE" ]]; then
+    last_run="$(< "$LAST_RUN_FILE")"
+    if [[ "$last_run" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then base="$last_run"
+    else echo "merlin-cv-tracker: warning: ignoring malformed $LAST_RUN_FILE" >&2; fi
+  fi
+  since="$(date -j -f %Y-%m-%d "$base" -v-60d +%Y-%m-%d)"
+fi
 
 git_range=(--since="$since 00:00:00")
 [[ -n "$until" ]] && git_range+=(--until="$until 23:59:59")
@@ -263,6 +280,13 @@ if (( new_count > 0 )); then
     awk -F'\t' -v m="$month" '$1 == m { sub(/^[^\t]*\t/, ""); print }' "$staged" >> "$tmp"
     mv "$tmp" "$target"
   done < <(cut -f1 "$staged" | sort -u)
+fi
+
+if (( default_run && ! failed )); then
+  mkdir -p "$EVIDENCE_DIR"
+  tmp="$(mktemp "$EVIDENCE_DIR/.last-run.XXXXXX")"
+  echo "$run_day" > "$tmp"
+  mv "$tmp" "$LAST_RUN_FILE"
 fi
 
 echo "evidence: $new_count new"

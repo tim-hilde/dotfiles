@@ -53,7 +53,7 @@ fi
 
 # Evidence runs after the AI step, whatever its outcome.
 evidence_code=0
-bash "$SKILL_DIR/scripts/evidence-collect.sh" --since "$(date -v-60d +%Y-%m-%d)" >> "$OUT_LOG" 2>> "$ERR_LOG" || evidence_code=$?
+bash "$SKILL_DIR/scripts/evidence-collect.sh" >> "$OUT_LOG" 2>> "$ERR_LOG" || evidence_code=$?
 if [[ "$evidence_code" -ne 0 ]]; then
   echo "[$(ts)] evidence-collect FAILED (exit $evidence_code)" >> "$ERR_LOG"
 fi

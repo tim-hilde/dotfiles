@@ -111,8 +111,8 @@ check "failing repo gives exit 1" "$RC" "1"
 check "good repo is written despite broken sibling" "$(jq -r .quote "$V3/_career-log/evidence/2026-11.ndjson")" "Cut errors by 40 %"
 contains "stdout still reports the count" "$OUT5" "evidence: 1 new"
 
-set +e; MERLIN_REPO_BASE="$B" MERLIN_VAULT="$V3" "$COLLECT" >/dev/null 2>&1; RC=$?; set -e
-check "missing --since is a usage error" "$RC" "2"
+set +e; MERLIN_REPO_BASE="$B" MERLIN_VAULT="$V3" "$COLLECT" --bogus >/dev/null 2>&1; RC=$?; set -e
+check "an unknown option is a usage error" "$RC" "2"
 
 G="$TMP/repos6"; V6="$TMP/vault6"; mkdir -p "$G/split" "$V6/_career-log"
 git -C "$G/split" init -q -b main
@@ -285,6 +285,49 @@ MERLIN_REPO_BASE="$D" MERLIN_VAULT="$V6" MERLIN_GH_ORG= "$COLLECT" --since 2026-
 check "doc quotes only the lines Tim wrote" \
   "$(jq -r 'select(.kind=="doc") | .quote' "$V6/_career-log/evidence/2026-11.ndjson" | sort | tr '\n' '|')" \
   "Tim also shaved 12 % off startup.|Tim cut latency from 800 ms to 400 ms.|"
+
+LR_REPOS="$TMP/repos7"; mkdir -p "$LR_REPOS/old"
+git -C "$LR_REPOS/old" init -q -b main
+git -C "$LR_REPOS/old" config user.name "Tim Hildebrandt"
+git -C "$LR_REPOS/old" config user.email "tim@example.com"
+D150="$(date -v-150d +%Y-%m-%dT10:00:00%z)"
+GIT_AUTHOR_DATE="$D150" GIT_COMMITTER_DATE="$D150" \
+  git -C "$LR_REPOS/old" commit -q --allow-empty -m "$(printf 'perf: old\n\nCut errors by 40 %%\n')"
+TODAY="$(date +%Y-%m-%d)"
+lr_run() { # vault args...
+  local v="$1"; shift
+  MERLIN_REPO_BASE="$LR_REPOS" MERLIN_VAULT="$v" MERLIN_GH_ORG= "$COLLECT" "$@" 2>/dev/null || true
+}
+
+LR_A="$TMP/vault7a"; mkdir -p "$LR_A/_career-log/evidence"
+date -v-200d +%Y-%m-%d > "$LR_A/_career-log/evidence/.last-run"
+OUT_A="$(lr_run "$LR_A")"
+check "default run reaches back 60 days before .last-run" "$OUT_A" "evidence: 1 new"
+check "successful default run writes today into .last-run" "$(cat "$LR_A/_career-log/evidence/.last-run")" "$TODAY"
+check ".last-run leaves no temp file behind" "$(ls -A "$LR_A/_career-log/evidence" | grep -c 'last-run.' || true)" "0"
+LR_B="$TMP/vault7b"; mkdir -p "$LR_B/_career-log"
+OUT_B="$(lr_run "$LR_B")"
+check "without .last-run the default run reaches back only 60 days" "$OUT_B" "evidence: 0 new"
+check "the first successful default run creates .last-run" "$(cat "$LR_B/_career-log/evidence/.last-run")" "$TODAY"
+
+LR_C="$TMP/vault7c"; mkdir -p "$LR_C/_career-log/evidence"
+echo 2026-01-05 > "$LR_C/_career-log/evidence/.last-run"
+lr_run "$LR_C" --since 2020-01-01 >/dev/null
+check "run with --since leaves .last-run untouched" "$(cat "$LR_C/_career-log/evidence/.last-run")" "2026-01-05"
+lr_run "$LR_C" --until 2020-01-01 >/dev/null
+check "run with --until leaves .last-run untouched" "$(cat "$LR_C/_career-log/evidence/.last-run")" "2026-01-05"
+LR_C2="$TMP/vault7c2"; mkdir -p "$LR_C2/_career-log"
+lr_run "$LR_C2" --since 2020-01-01 >/dev/null
+check "run with --since does not create .last-run" "$([[ -e "$LR_C2/_career-log/evidence/.last-run" ]] && echo yes || echo no)" "no"
+
+LR_D="$TMP/vault7d"; mkdir -p "$LR_D/_career-log/evidence"
+echo 2026-01-05 > "$LR_D/_career-log/evidence/.last-run"
+set +e; MERLIN_REPO_BASE="$B" MERLIN_VAULT="$LR_D" MERLIN_GH_ORG= "$COLLECT" >/dev/null 2>&1; RC=$?; set -e
+check "default run with a failing repo exits 1" "$RC" "1"
+check "failing default run leaves .last-run untouched" "$(cat "$LR_D/_career-log/evidence/.last-run")" "2026-01-05"
+LR_D2="$TMP/vault7d2"; mkdir -p "$LR_D2/_career-log"
+set +e; MERLIN_REPO_BASE="$B" MERLIN_VAULT="$LR_D2" MERLIN_GH_ORG= "$COLLECT" >/dev/null 2>&1; set -e
+check "failing default run does not create .last-run" "$([[ -e "$LR_D2/_career-log/evidence/.last-run" ]] && echo yes || echo no)" "no"
 
 echo; echo "PASS=$PASS FAIL=$FAIL"
 [[ "$FAIL" -eq 0 ]]

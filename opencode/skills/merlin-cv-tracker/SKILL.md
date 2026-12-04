@@ -19,7 +19,7 @@ Zwei Modi. Der Aufruf-Prompt nennt den Modus explizit (`capture` oder `synthesiz
 - State: `_career-log/.merlin-cv-tracker-state.json` (vom Collector verwaltet — NIE manuell editieren).
 - Tier-2-Notiz: `_career-log/Merlin Tätigkeiten.md` (im erlaubten Unterordner, nicht im Vault-Root).
 - Collector: `scripts/commit-collector.sh` (relativ zu diesem Skill).
-- Belegskript: `scripts/evidence-collect.sh --since YYYY-MM-DD [--until YYYY-MM-DD]` (relativ zu diesem Skill) — schreibt wörtliche Zitate aus Commit-Texten, Projekt-Docs und gemergten PRs nach `_career-log/evidence/YYYY-MM.ndjson`. Deterministisch, ohne KI.
+- Belegskript: `scripts/evidence-collect.sh [--since YYYY-MM-DD] [--until YYYY-MM-DD]` (relativ zu diesem Skill) — schreibt wörtliche Zitate aus Commit-Texten, Projekt-Docs und gemergten PRs nach `_career-log/evidence/YYYY-MM.ndjson`. Ohne `--since` beginnt die Suche 60 Tage vor dem letzten erfolgreichen Lauf (Merkdatei `_career-log/evidence/.last-run`), Pausen beliebiger Länge werden so nachgeholt; nur ein Lauf ohne `--since` und `--until` rückt die Merkdatei vor. Deterministisch, ohne KI.
 - Belege: `_career-log/evidence/YYYY-MM.ndjson` (Monatsdateien; bestehende Zeilen werden nie geändert).
 - Synthese-Dateien und -Ordner unter `_career-log/`: `Kontext.md`, `evidence/` und `drafts/` (Entwürfe, Digests).
 - Integrationsbranch: Der Collector liest je Repo alle vorhandenen Integrationsbranches (`origin/staging`, `origin/dev`, `origin/main`; git zählt Commits mehrfach erreichbarer Branches nur einmal), mit einem Fenster von 60 Tagen vor dem letzten verarbeiteten Commit (erster Lauf: 30 Tage); ohne origin-Branch: HEAD.
@@ -39,7 +39,7 @@ angeboten.
 
 0. **Nur bei Start im Chat:** `run-capture.sh` erledigt Schritt 0 selbst und lässt ihn im Prompt weg ("Kein git fetch und kein evidence-collect.sh — das erledigt der Wrapper"). Startet Tim Capture im Chat, führst du vor Schritt 1 diese beiden Befehle aus:
    - Fetch-Schleife: `for r in /Users/tim/code/Merlin/*/; do [ -e "${r}.git" ] && git -C "$r" fetch --quiet; done` — ein Fehler bricht nicht ab.
-   - Belege: `bash <skill-dir>/scripts/evidence-collect.sh --since $(date -v-60d +%Y-%m-%d)`.
+   - Belege: `bash <skill-dir>/scripts/evidence-collect.sh` (ohne `--since`: die Suche beginnt 60 Tage vor dem letzten erfolgreichen Belegslauf).
 
 1. **Collect** (read-only):
    `bash <skill-dir>/scripts/commit-collector.sh > /Users/tim/Zettelkasten/_career-log/.merlin-collect.ndjson`
