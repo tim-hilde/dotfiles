@@ -21,7 +21,7 @@ Zwei Modi. Der Aufruf-Prompt nennt den Modus explizit (`capture` oder `synthesiz
 - Collector: `scripts/commit-collector.sh` (relativ zu diesem Skill).
 - Belegskript: `scripts/evidence-collect.sh --since YYYY-MM-DD [--until YYYY-MM-DD]` (relativ zu diesem Skill) — schreibt wörtliche Zitate aus Commit-Texten, Projekt-Docs und gemergten PRs nach `_career-log/evidence/YYYY-MM.ndjson`. Deterministisch, ohne KI.
 - Belege: `_career-log/evidence/YYYY-MM.ndjson` (Monatsdateien; bestehende Zeilen werden nie geändert).
-- Synthese-Dateien und -Ordner unter `_career-log/`: `CV-Kandidaten.md`, `Kontext.md`, `evidence/`, `drafts/` (Entwürfe, Digests) und `archive/` (frühere Fassungen).
+- Synthese-Dateien und -Ordner unter `_career-log/`: `CV-Kandidaten.md`, `Kontext.md`, `evidence/` und `drafts/` (Entwürfe, Digests).
 - Integrationsbranch: Der Collector liest je Repo alle vorhandenen Integrationsbranches (`origin/staging`, `origin/dev`, `origin/main`; git zählt Commits mehrfach erreichbarer Branches nur einmal), mit einem Fenster von 60 Tagen vor dem letzten verarbeiteten Commit (erster Lauf: 30 Tage); ohne origin-Branch: HEAD.
 
 ## Capture-Modus (Tier 1)
@@ -140,8 +140,7 @@ KI-Systeme von der Skizze bis zum Betrieb verantwortet. Sprache: Deutsch.
 - **Nichts außerhalb von `_career-log/` lesen oder schreiben.** Auch nicht `Lebenslauf.md`
   oder `Berufliche Projekte.md`: Sie liegen außerhalb der erlaubten Pfade. Rolle,
   Reichweite und Zielrichtung stehen in `Kontext.md`; das Format steht unten vollständig.
-- Arbeitsordner: `/Users/tim/Zettelkasten/_career-log/drafts/` (Entwürfe, Digests) und
-  `/Users/tim/Zettelkasten/_career-log/archive/` (frühere Fassungen). Fehlen sie, mit `mkdir -p` anlegen. Zu Beginn jedes Laufs alte `drafts/digest-*.md` löschen.
+- Arbeitsordner: `/Users/tim/Zettelkasten/_career-log/drafts/` (Entwürfe, Digests). Fehlt er, mit `mkdir -p` anlegen. Zu Beginn jedes Laufs alte `drafts/digest-*.md` löschen.
 
 ### Eingaben
 
@@ -324,11 +323,8 @@ Python · TypeScript · PostgreSQL · LiveKit · Langfuse
 
    - **Nur Entwurf:** Verlangt der Prompt nur einen Entwurf, endet der Lauf hier.
    - **Freigabe:** Gibt Tim den Entwurf danach frei („Entwurf freigegeben, einsetzen“),
-     synthetisierst du nicht neu: Nur die Schritte 3 und 4 laufen, mit den vorhandenen
+     synthetisierst du nicht neu: Nur Schritt 3 läuft, mit den vorhandenen
      Entwürfen. Hat jemand sie seit dem letzten Lint geändert, vorher Schritt 2 wiederholen.
-3. **Alte Fassungen archivieren**, falls vorhanden:
-   `mv "/Users/tim/Zettelkasten/_career-log/Merlin Tätigkeiten.md" "/Users/tim/Zettelkasten/_career-log/archive/Merlin Tätigkeiten $(date +%Y-%m-%d-%H%M).md"`
-   und `mv "/Users/tim/Zettelkasten/_career-log/CV-Kandidaten.md" "/Users/tim/Zettelkasten/_career-log/archive/CV-Kandidaten $(date +%Y-%m-%d-%H%M).md"`
-4. **Entwürfe an ihren Platz verschieben:**
+3. **Entwürfe an ihren Platz verschieben** (ersetzt die bisherigen Fassungen, ohne Archiv):
    `mv "/Users/tim/Zettelkasten/_career-log/drafts/Merlin Tätigkeiten.md" "/Users/tim/Zettelkasten/_career-log/Merlin Tätigkeiten.md"`
    und `mv /Users/tim/Zettelkasten/_career-log/drafts/CV-Kandidaten.md /Users/tim/Zettelkasten/_career-log/CV-Kandidaten.md`.
