@@ -17,11 +17,6 @@
   "permissions": [
     {
       "action": "external_directory",
-      "resource": "*",
-      "effect": "ask"
-    },
-    {
-      "action": "external_directory",
       "resource": "~/Zettelkasten/_career-log/*",
       "effect": "allow"
     },
@@ -39,16 +34,6 @@
       "action": "external_directory",
       "resource": "/tmp/*",
       "effect": "allow"
-    },
-    {
-      "action": "external_directory",
-      "resource": "~/.cache/checkouts/*",
-      "effect": "allow"
-    },
-    {
-      "action": "edit",
-      "resource": "~/.cache/checkouts/*",
-      "effect": "deny"
     },
     {
       "action": "read",
@@ -103,31 +88,6 @@
     {
       "action": "shell",
       "resource": "cat *.env.*",
-      "effect": "ask"
-    },
-    {
-      "action": "shell",
-      "resource": "rm -rf *",
-      "effect": "ask"
-    },
-    {
-      "action": "shell",
-      "resource": "rm -fr *",
-      "effect": "ask"
-    },
-    {
-      "action": "shell",
-      "resource": "rm -Rf *",
-      "effect": "ask"
-    },
-    {
-      "action": "shell",
-      "resource": "sudo *",
-      "effect": "ask"
-    },
-    {
-      "action": "shell",
-      "resource": "chmod *777 *",
       "effect": "ask"
     },
     {
