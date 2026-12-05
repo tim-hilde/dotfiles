@@ -89,6 +89,8 @@ export LC_ALL=en_US.UTF-8
 export BUNDLER_EDITOR=nvim
 export EDITOR=nvim
 
+export LG_CONFIG_FILE="$HOME/dotfiles/lazygit/config.yml"
+
 # Set ipdb as the default Python debugger
 export PYTHONBREAKPOINT=ipdb.set_trace
 
