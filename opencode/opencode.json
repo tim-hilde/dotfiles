@@ -27,6 +27,11 @@
     },
     {
       "action": "external_directory",
+      "resource": "~/code/worktrees/*",
+      "effect": "allow"
+    },
+    {
+      "action": "external_directory",
       "resource": "~/code/Merlin/*",
       "effect": "allow"
     },
