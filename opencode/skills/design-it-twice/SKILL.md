@@ -1,6 +1,6 @@
 ---
 name: design-it-twice
-description: Use before laying out approaches for a design that is more than a small change, or when a skill asks for parallel design drafts. Opus drafters each draft one approach under a different constraint, in parallel; you compare and recommend. Skip for small changes and when the user already picked the approach.
+description: Use before presenting two or more implementation approaches, including fix options after a root-cause analysis, options in a question dialog, and brainstorming's "Lay out the approaches" step.
 ---
 
 One round. No voting.

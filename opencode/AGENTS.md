@@ -39,7 +39,7 @@ Before you implement:
 - If something is unclear, stop, name what is unclear, and ask.
 - When you ask, give the options and mark the one that you recommend. Ask with the `question` tool when it is available, not as a list in prose.
 
-Before you lay out approaches for a design that is more than a small change, use the `design-it-twice` skill, unless the user already picked the approach.
+Before presenting the user with two or more implementation approaches, use design-it-twice. This also applies in the question tool, to fix variants after systematic-debugging, and in the "Lay out the approaches" step of brainstorming. Exceptions: the change affects a file with fewer than 30 lines, or the user has already specified the approach. If a message contains multiple items, check each item individually. Every non-trivial item with alternatives triggers the skill.
 
 Before you build something that a person sees or hears (a screen, a sentence the voice agent says, a message, a report), show it as it will be: the exact sentences in a sample dialog, a mockup or screenshot, or three sample outputs. Get the approval on that, not on a description of it.
 
