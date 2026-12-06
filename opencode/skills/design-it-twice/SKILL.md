@@ -1,6 +1,6 @@
 ---
 name: design-it-twice
-description: Use before presenting two or more implementation approaches, including fix options after a root-cause analysis, options in a question dialog, and brainstorming's "Lay out the approaches" step.
+description: Use before presenting two or more implementation approaches, including fix options after a root-cause analysis, options in a question dialog, and brainstorming's "Lay out the approaches" step. Opus drafters each draft one approach under a different constraint, in parallel; you compare and recommend. Skip for small changes and when the user already picked the approach.
 ---
 
 One round. No voting.
