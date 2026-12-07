@@ -14,3 +14,7 @@
 	path = opencode/skills/langfuse-skills
 	url = https://github.com/langfuse/skills.git
 	ignore = dirty
+[submodule "opencode/skills/merlin-ci"]
+	path = opencode/skills/merlin-ci
+	url = https://github.com/Merlin-Digital-Solutions/merlin-ci.git
+	ignore = dirty
