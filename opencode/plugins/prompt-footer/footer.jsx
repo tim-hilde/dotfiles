@@ -21,7 +21,7 @@ function PromptFooter(props) {
     if (!props.sessionID) return undefined;
     const running = data.session
       .family(props.sessionID)
-      .filter((id) => id !== props.sessionID && data.session.status(id) === "running");
+      .filter((id) => id !== props.sessionID && props.isRunning(id));
     return activityLabel(running.length, "subagent", running.map(props.runStart), now());
   });
 
@@ -100,10 +100,11 @@ function PromptFooter(props) {
   );
 }
 
-export const promptFooter = (ctx, runStart) => (props) => (
+export const promptFooter = (ctx, runStart, isRunning) => (props) => (
   <PromptFooter
     ctx={ctx}
     runStart={runStart}
+    isRunning={isRunning}
     sessionID={props.sessionID}
     mode={props.mode}
     showDetails={props.showDetails}

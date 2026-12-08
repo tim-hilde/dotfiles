@@ -1,4 +1,6 @@
 // Replaces the built-in footer, which is disabled via "-opencode.prompt.footer" in cli.json.
+import { watchServerRunning } from "../../lib/server-running.js";
+
 const ENDED_EVENTS = [
   "session.execution.succeeded",
   "session.execution.failed",
@@ -20,13 +22,15 @@ export default {
     // Runs already in progress when the TUI started have no start event; their session creation time is the best guess.
     const runStart = (sessionID) => runStarts.get(sessionID) ?? ctx.data.session.get(sessionID)?.time.created;
 
+    const server = watchServerRunning(ctx);
     const offSlot = ctx.ui.slot({
       append: "prompt.footer",
-      render: promptFooter(ctx, runStart),
+      render: promptFooter(ctx, runStart, server.isRunning),
     });
 
     return () => {
       offs.forEach((off) => off());
+      server.dispose();
       offSlot();
     };
   },
