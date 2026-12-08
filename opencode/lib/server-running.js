@@ -20,7 +20,6 @@ export function watchServerRunning(ctx, intervalMs = SERVER_CHECK_MS) {
         return;
       }
       const server = await ctx.client.session.active({ signal: AbortSignal.timeout(intervalMs) });
-      if (!server || typeof server !== "object") return;
       stale = new Set(before.filter((id) => !(id in server) && !startedDuring.has(id)));
     } catch {
     } finally {

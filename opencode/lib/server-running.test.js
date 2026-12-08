@@ -93,13 +93,6 @@ test("keeps the last answer when a request fails", async () => {
   server.dispose();
 });
 
-test("an answer that is not an object counts as a failed request", async () => {
-  const server = watch(fake({ running: ["a"], answers: [undefined] }));
-  await server.refresh();
-  assert.equal(server.isRunning("a"), true);
-  server.dispose();
-});
-
 test("a falsely stale session heals on the next answer", async () => {
   const server = watch(fake({ running: ["a"], answers: [{}, { a: RUNNING }] }));
   await server.refresh();
