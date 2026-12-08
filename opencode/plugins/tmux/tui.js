@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { homedir } from "node:os";
 import { derivePaneView } from "../../lib/tmux-pane-view.js";
 import { reapStale, isProcessAlive } from "../../lib/tmux-status-reap.js";
+import { watchServerRunning } from "../../lib/server-running.js";
 
 const STATE_DIR =
   process.env.OC_TMUX_STATE_DIR || join(homedir(), ".cache", "opencode-tmux");
@@ -45,11 +46,12 @@ export default {
       });
     } catch {}
 
+    const server = watchServerRunning(ctx);
     let last = {};
     const tick = () => {
       let view;
       try {
-        view = derivePaneView(ctx);
+        view = derivePaneView(ctx, server.isRunning);
       } catch {
         return;
       }
@@ -84,6 +86,7 @@ export default {
       if (disposed) return;
       disposed = true;
       clearInterval(timer);
+      server.dispose();
       process.off("exit", cleanup);
       try {
         rmSync(file);

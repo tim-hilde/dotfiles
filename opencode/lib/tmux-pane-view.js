@@ -6,7 +6,10 @@
 // agent with a background command is resumed once that command finishes.
 import { basename } from "node:path";
 
-export function derivePaneView({ data, ui, location }) {
+export function derivePaneView(
+  { data, ui, location },
+  isRunning = (id) => data.session.status(id) === "running",
+) {
   const route = ui.router.current();
   const shownID = route?.type === "session" ? route.sessionID : undefined;
   const tabIDs = ui.tabs.enabled() ? ui.tabs.list().map((tab) => tab.sessionID) : [];
@@ -28,7 +31,7 @@ export function derivePaneView({ data, ui, location }) {
       );
   const state = members.some(pending)
     ? "waiting"
-    : members.some((id) => data.session.status(id) === "running") ||
+    : members.some(isRunning) ||
         [...roots].some(hasRunningShell)
       ? "working"
       : "done";

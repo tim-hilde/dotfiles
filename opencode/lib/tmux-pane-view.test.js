@@ -6,7 +6,7 @@ import { derivePaneView } from "./tmux-pane-view.js";
 // Mirrors the slice of the V2 TUI plugin context the view reads. `sessions`
 // maps id → { parentID?, title?, location?, running?, permissions?, forms? };
 // `shells` lists { sessionID, status?, directory? } (directory defaults to the
-// TUI's).
+// TUI's). `isRunning`, when given, replaces the view's own running check.
 const DEFAULT_DIRECTORY = "/Users/tim/dotfiles";
 
 function view({
@@ -15,6 +15,7 @@ function view({
   tabs,
   familyIndex = true,
   shells = [],
+  isRunning,
 } = {}) {
   const rootOf = (id) => {
     let current = id;
@@ -56,7 +57,7 @@ function view({
         form: { list: (id) => sessions[id]?.forms },
       },
     },
-  });
+  }, isRunning);
 }
 
 const at = (sessionID) => ({ type: "session", sessionID });
@@ -151,4 +152,14 @@ test("a tab's shell is found in that session's own directory", () => {
   const sessions = { a: {}, c: { location: { directory } } };
   const shells = [{ sessionID: "c", directory }];
   assert.equal(view({ route: at("a"), sessions, tabs: ["a", "c"], shells }).state, "working");
+});
+
+test("a member the server no longer runs is done", () => {
+  const sessions = { a: { title: "Fix login" }, b: { parentID: "a", running: true } };
+  const result = view({
+    route: at("a"),
+    sessions,
+    isRunning: (id) => id !== "b" && sessions[id]?.running === true,
+  });
+  assert.equal(result.state, "done");
 });
