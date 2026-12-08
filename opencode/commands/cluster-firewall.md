@@ -1,5 +1,5 @@
 ---
-description: Trägt die aktuelle IP in die Hetzner-Firewalls ein (./merlin meine-ip in merlin-cluster)
+description: Trägt die aktuelle IP in die Firewalls des Merlin Cluster ein (./merlin meine-ip in merlin-cluster)
 agent: build
 ---
 
