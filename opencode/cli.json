@@ -51,9 +51,9 @@
     "work_spinner": "block-soft-sweep",
     "splash": "show",
     "footer": "show",
-    "thinking": "hide",
-    "tools": "hide",
-    "shell_output": "hide",
+    "thinking": "show",
+    "tools": "show",
+    "shell_output": "show",
     "turn_summary": "show"
   }
 }
