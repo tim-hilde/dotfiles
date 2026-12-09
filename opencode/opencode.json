@@ -8,7 +8,6 @@
     "@slkiser/opencode-quota@6.3.0",
     "@cortexkit/opencode-magic-context@0.49.116",
     "opencode-keepalive@git+https://github.com/tim-hilde/opencode-keepalive.git",
-    "opencode-antigravity-acp@0.2.2"
   ],
   "experimental": {
     "subagent_depth": 2,
