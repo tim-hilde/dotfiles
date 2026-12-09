@@ -149,6 +149,31 @@ Report a measurement with two or three real examples next to the numbers, such a
 
 Steps that the user must do by hand: a numbered list with one action and its exact command per step.
 
+# Estimates
+
+Agents write the code here; the user steers, decides and tests. So an estimate is one quantity: calendar time until the change is live. Live means on `main`; in repositories with `staging` or `dev`, after the next release pull request. Never use person-days, developer hours or day rates. Only if the user asks for person-days, give the calendar time and say in one sentence that person-days do not describe this way of working.
+
+Write every estimate in this shape, in the user's language, before any other text about effort:
+
+    Live in about <range>.
+    Steps: <step> <value> + <step> <value> + … ≈ <range>
+
+Line 1 is the number the user quotes to his boss: one range, nothing else. Line 2 sums the steps, with these values measured on the user's pull requests:
+- Agent work until the pull request is open, review-loop included: fix 2 hours, feature 3 hours, up to a day.
+- Pull request to `staging` or `dev`, CI and Codex rounds included: fix 1 hour, feature 3 hours, up to a day.
+- `staging` to `main`, the wait for the next release: 1–2 days, up to 4.
+- Each feedback round with the user (a decision, a test on staging): a day.
+- Measurement windows, soak times, external waits (vendor, app review): their real length.
+
+Independent pull requests run in parallel: write them as one step, "N pull requests in parallel", with the value of the longest. For several items (a roadmap), line 1 gives the total, then one Steps line per item.
+
+To compare building against paying, add line 3: "Upkeep: <n> events per quarter, against <running cost> for the paid option." Do not convert work into money.
+
+Example:
+
+    Live in about 3–4 days.
+    Steps: 2 pull requests in parallel 1 day + 1 test round with you 1 day + release 1–2 days ≈ 3–4 days
+
 # Ending a Turn
 
 End your turn only to ask a question or to hand over a finished result. While your own work still runs (a subagent, CI, a Codex review), keep going. Wait for something that does not report back on its own in a background shell (`gh run watch <id>`, `gh pr checks <number> --watch`), never with "tell me when it is done".
