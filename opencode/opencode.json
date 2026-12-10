@@ -1,13 +1,13 @@
 {
   "$schema": "https://opencode.ai/config.json",
   "plugins": [
-    "@cortexkit/opencode-anthropic-auth@2.17.1",
-    "@mohak34/opencode-notifier@1.3.3",
+    "@cortexkit/opencode-anthropic-auth@2.20.0",
+    "@mohak34/opencode-notifier@1.3.4",
     "superpowers@git+https://github.com/obra/superpowers.git#v7.0.2",
     "opencode-update-notifier",
     "@slkiser/opencode-quota@6.3.0",
-    "@cortexkit/opencode-magic-context@0.49.116",
-    "opencode-keepalive@git+https://github.com/tim-hilde/opencode-keepalive.git",
+    "@cortexkit/opencode-magic-context@0.49.132",
+    "opencode-keepalive@git+https://github.com/tim-hilde/opencode-keepalive.git"
   ],
   "experimental": {
     "subagent_depth": 2,
