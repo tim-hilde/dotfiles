@@ -33,14 +33,16 @@
   },
   "prompt": {
     "editor": true,
-    "paste": "full"
+    "paste": "full",
+    "image_preview": false
   },
   "session": {
     "sidebar": "auto",
     "scrollbar": true,
     "thinking": "hide",
     "grouping": "auto",
-    "verbosity": "medium"
+    "verbosity": "medium",
+    "image_preview": true
   },
   "animations": true,
   "tabs": {
