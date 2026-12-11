@@ -1,7 +1,7 @@
 // Run: node --test lib/server-running.test.js
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { watchServerRunning } from "./server-running.js";
+import { watchServerJobs, watchServerRunning } from "./server-running.js";
 
 const RUNNING = { type: "running" };
 
@@ -153,4 +153,70 @@ test("dispose stops listening for new runs", () => {
   const f = fake();
   watch(f).dispose();
   assert.equal(f.calls.offs, 1);
+});
+
+// `answers` are the server's replies in order (the last one repeats): a list of running jobs, or a function that throws.
+function fakeJobs(answers = [[]]) {
+  const calls = { requests: 0 };
+  const ctx = {
+    client: {
+      experimental: {
+        job: {
+          list: async () => {
+            calls.requests++;
+            const answer = answers.length > 1 ? answers.shift() : answers[0];
+            return typeof answer === "function" ? answer() : answer;
+          },
+        },
+      },
+    },
+  };
+  return { ctx, calls };
+}
+
+const job = (id, started = Date.now() - 60_000) => ({ id, time: { started } });
+
+test("hides a job that started before the server's answer and is missing from it", async () => {
+  const jobs = watchServerJobs(fakeJobs([[]]).ctx, 1e9);
+  assert.equal(jobs.isLive(job("j1")), true);
+  await jobs.refresh();
+  assert.equal(jobs.isLive(job("j1")), false);
+  jobs.dispose();
+});
+
+test("keeps a job the server still runs", async () => {
+  const jobs = watchServerJobs(fakeJobs([[{ id: "j1" }]]).ctx, 1e9);
+  jobs.isLive(job("j1"));
+  await jobs.refresh();
+  assert.equal(jobs.isLive(job("j1")), true);
+  jobs.dispose();
+});
+
+test("keeps a job that started after the request began", async () => {
+  const jobs = watchServerJobs(fakeJobs([[]]).ctx, 1e9);
+  jobs.isLive(job("j1"));
+  await jobs.refresh();
+  assert.equal(jobs.isLive(job("j2", Date.now() + 1_000)), true);
+  jobs.dispose();
+});
+
+test("asks about jobs only after one was checked", async () => {
+  const f = fakeJobs([[]]);
+  const jobs = watchServerJobs(f.ctx, 1e9);
+  await jobs.refresh();
+  assert.equal(f.calls.requests, 0);
+  jobs.isLive(job("j1"));
+  await jobs.refresh();
+  assert.equal(f.calls.requests, 1);
+  jobs.dispose();
+});
+
+test("keeps the last job answer when a request fails", async () => {
+  const jobs = watchServerJobs(fakeJobs([[], () => { throw new Error("down"); }]).ctx, 1e9);
+  jobs.isLive(job("j1"));
+  await jobs.refresh();
+  jobs.isLive(job("j1"));
+  await jobs.refresh();
+  assert.equal(jobs.isLive(job("j1")), false);
+  jobs.dispose();
 });

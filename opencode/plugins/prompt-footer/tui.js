@@ -1,5 +1,5 @@
 // Replaces the built-in footer, which is disabled via "-opencode.prompt.footer" in cli.json.
-import { watchServerRunning } from "../../lib/server-running.js";
+import { watchServerJobs, watchServerRunning } from "../../lib/server-running.js";
 
 const ENDED_EVENTS = [
   "session.execution.succeeded",
@@ -23,14 +23,16 @@ export default {
     const runStart = (sessionID) => runStarts.get(sessionID) ?? ctx.data.session.get(sessionID)?.time.created;
 
     const server = watchServerRunning(ctx);
+    const serverJobs = watchServerJobs(ctx);
     const offSlot = ctx.ui.slot({
       append: "prompt.footer",
-      render: promptFooter(ctx, runStart, server.isRunning),
+      render: promptFooter(ctx, runStart, server.isRunning, serverJobs.isLive),
     });
 
     return () => {
       offs.forEach((off) => off());
       server.dispose();
+      serverJobs.dispose();
       offSlot();
     };
   },

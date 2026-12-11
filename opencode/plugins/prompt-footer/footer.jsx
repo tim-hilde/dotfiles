@@ -18,7 +18,8 @@ function PromptFooter(props) {
 
   const shortcut = (id) => ctx.keymap.shortcuts(id)[0];
 
-  const jobs = createMemo(() => (props.sessionID ? data.job.list(props.sessionID) : []));
+  // Not a memo: the server's job check changes outside Solid and shows up with the next tick.
+  const jobs = () => (props.sessionID ? data.job.list(props.sessionID).filter(props.isJobLive) : []);
 
   const scripts = createMemo(() => {
     if (!props.sessionID) return undefined;
@@ -120,11 +121,12 @@ function PromptFooter(props) {
   );
 }
 
-export const promptFooter = (ctx, runStart, isRunning) => (props) => (
+export const promptFooter = (ctx, runStart, isRunning, isJobLive) => (props) => (
   <PromptFooter
     ctx={ctx}
     runStart={runStart}
     isRunning={isRunning}
+    isJobLive={isJobLive}
     sessionID={props.sessionID}
     mode={props.mode}
     showDetails={props.showDetails}
