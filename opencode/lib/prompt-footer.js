@@ -76,6 +76,16 @@ export function ownedJobs(jobs, sessionID, parentID) {
   });
 }
 
+// A subagent is busy while it runs or while a job runs in it or below it. Once its own run ended, its oldest job
+// tells how long it has been busy; its creation time could be hours old when the session took a follow-up.
+export function subagentStarts(ids, { isRunning, runStart, jobs, parentID }) {
+  return ids.flatMap((id) => {
+    if (isRunning(id)) return [runStart(id)];
+    const owned = ownedJobs(jobs, id, parentID);
+    return owned.length > 0 ? [Math.min(...owned.map((job) => job.time.started))] : [];
+  });
+}
+
 export function goalLabel(goal) {
   if (goal.status === "paused") return "goal paused";
   if (goal.status === "complete") return "goal met";

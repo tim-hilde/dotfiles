@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/solid */
 import { createMemo, createSignal, Match, onCleanup, Show, Switch } from "solid-js";
 import { useTerminalDimensions } from "@opentui/solid";
-import { activityLabel, contextUsage, footerLayout, ownedJobs, usageLabel } from "../../lib/prompt-footer.js";
+import { activityLabel, contextUsage, footerLayout, subagentStarts, usageLabel } from "../../lib/prompt-footer.js";
 import { createGoal, GoalStatus } from "./goal.jsx";
 
 const TICK_MS = 1000;
@@ -19,7 +19,6 @@ function PromptFooter(props) {
   const shortcut = (id) => ctx.keymap.shortcuts(id)[0];
 
   const jobs = createMemo(() => (props.sessionID ? data.job.list(props.sessionID) : []));
-  const parentOf = (id) => data.session.get(id)?.parentID;
 
   const scripts = createMemo(() => {
     if (!props.sessionID) return undefined;
@@ -29,12 +28,14 @@ function PromptFooter(props) {
 
   const subagents = createMemo(() => {
     if (!props.sessionID) return undefined;
-    const running = data.session
-      .family(props.sessionID)
-      .filter(
-        (id) => id !== props.sessionID && (props.isRunning(id) || ownedJobs(jobs(), id, parentOf).length > 0),
-      );
-    return activityLabel(running.length, "subagent", running.map(props.runStart), now());
+    const children = data.session.family(props.sessionID).filter((id) => id !== props.sessionID);
+    const starts = subagentStarts(children, {
+      isRunning: props.isRunning,
+      runStart: props.runStart,
+      jobs: jobs(),
+      parentID: (id) => data.session.get(id)?.parentID,
+    });
+    return activityLabel(starts.length, "subagent", starts, now());
   });
 
   const shells = createMemo(() => {
