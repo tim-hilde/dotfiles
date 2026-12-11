@@ -1,7 +1,8 @@
 /** @jsxImportSource @opentui/solid */
-import { createMemo, createSignal, Match, onCleanup, Show, Switch } from "solid-js";
+import { createEffect, createMemo, createSignal, Match, onCleanup, Show, Switch } from "solid-js";
 import { useTerminalDimensions } from "@opentui/solid";
 import { activityLabel, contextUsage, footerLayout, subagentStarts, usageLabel } from "../../lib/prompt-footer.js";
+import { SERVER_CHECK_MS } from "../../lib/server-running.js";
 import { createGoal, GoalStatus } from "./goal.jsx";
 
 const TICK_MS = 1000;
@@ -18,8 +19,20 @@ function PromptFooter(props) {
 
   const shortcut = (id) => ctx.keymap.shortcuts(id)[0];
 
-  // Not a memo: the server's job check changes outside Solid and shows up with the next tick.
-  const jobs = () => (props.sessionID ? data.job.list(props.sessionID).filter(props.isJobLive) : []);
+  const jobs = createMemo(() => (props.sessionID ? data.job.list(props.sessionID) : []));
+
+  // The TUI drops a job only on its end event and re-reads jobs only after a reconnect, so a job that died with a
+  // service restart stays listed for good. While jobs are listed, re-read them so the server's list decides.
+  const jobRoot = createMemo(() => (jobs().length > 0 ? data.session.root(props.sessionID) : undefined));
+  createEffect(() => {
+    const root = jobRoot();
+    if (!root) return;
+    const timer = setInterval(() => {
+      data.job.invalidate(root);
+      data.job.sync(root).catch(() => undefined);
+    }, SERVER_CHECK_MS);
+    onCleanup(() => clearInterval(timer));
+  });
 
   const scripts = createMemo(() => {
     if (!props.sessionID) return undefined;
@@ -121,12 +134,11 @@ function PromptFooter(props) {
   );
 }
 
-export const promptFooter = (ctx, runStart, isRunning, isJobLive) => (props) => (
+export const promptFooter = (ctx, runStart, isRunning) => (props) => (
   <PromptFooter
     ctx={ctx}
     runStart={runStart}
     isRunning={isRunning}
-    isJobLive={isJobLive}
     sessionID={props.sessionID}
     mode={props.mode}
     showDetails={props.showDetails}
