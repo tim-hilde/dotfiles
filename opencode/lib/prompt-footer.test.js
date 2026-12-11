@@ -1,7 +1,17 @@
 // Run: node --test lib/prompt-footer.test.js
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { activityLabel, contextUsage, footerLayout, formatDuration, usageLabel } from "./prompt-footer.js";
+import {
+  activityLabel,
+  contextUsage,
+  footerLayout,
+  formatDuration,
+  goalDetails,
+  goalLabel,
+  ownedJobs,
+  subagentStarts,
+  usageLabel,
+} from "./prompt-footer.js";
 
 const NOW = 10_000_000;
 
@@ -83,4 +93,75 @@ test("layout drops shortcuts before usage as the terminal narrows", () => {
   assert.deepEqual(footerLayout({ width: 80, usage, commands: "ctrl+p" }), { usage: true, shortcuts: true });
   assert.deepEqual(footerLayout({ width: 60, usage, commands: "ctrl+p" }), { usage: true, shortcuts: false });
   assert.deepEqual(footerLayout({ width: 20, usage, commands: "ctrl+p" }), { usage: false, shortcuts: false });
+});
+
+const parentsOf = (parents) => (id) => parents[id];
+const subagentJob = { kind: "subagent", id: "j1", sessionID: "root", childSessionID: "child" };
+
+test("ownedJobs counts a subagent job for the child it runs", () => {
+  assert.equal(ownedJobs([subagentJob], "child", parentsOf({ child: "root" })).length, 1);
+});
+
+test("ownedJobs counts a grandchild's job for the child", () => {
+  const jobs = [{ kind: "shell", id: "j2", sessionID: "grand" }];
+  const parents = parentsOf({ grand: "child", child: "root" });
+  assert.equal(ownedJobs(jobs, "child", parents).length, 1);
+  assert.equal(ownedJobs(jobs, "other", parents).length, 0);
+});
+
+test("ownedJobs counts a subagent job for its parent when the child is not loaded", () => {
+  assert.equal(ownedJobs([subagentJob], "root", parentsOf({})).length, 1);
+});
+
+test("ownedJobs stops on a parent cycle", () => {
+  const jobs = [{ kind: "codemode", id: "j3", sessionID: "a" }];
+  assert.deepEqual(ownedJobs(jobs, "x", parentsOf({ a: "b", b: "a" })), []);
+});
+
+test("goal label follows the status", () => {
+  assert.equal(goalLabel({ status: "active" }), "goal");
+  assert.equal(goalLabel({ status: "paused" }), "goal paused");
+  assert.equal(goalLabel({ status: "complete" }), "goal met");
+});
+
+test("goal details show objective, status and reason", () => {
+  assert.equal(
+    goalDetails({ objective: "Ship it", status: "paused", reason: "Paused by the user" }),
+    "Ship it\n\n◎ Paused\nPaused by the user",
+  );
+  assert.equal(goalDetails({ objective: "Ship it", status: "active" }), "Ship it\n\n◎ Active");
+});
+
+test("subagent starts: a running subagent uses its run start", () => {
+  const starts = subagentStarts(["child"], {
+    isRunning: () => true,
+    runStart: () => NOW - 5_000,
+    jobs: [],
+    parentID: parentsOf({ child: "root" }),
+  });
+  assert.deepEqual(starts, [NOW - 5_000]);
+});
+
+test("subagent starts: an idle subagent with jobs uses its oldest job, not its creation", () => {
+  const jobs = [
+    { kind: "shell", id: "j1", sessionID: "child", time: { started: NOW - 60_000 } },
+    { kind: "codemode", id: "j2", sessionID: "grand", time: { started: NOW - 90_000 } },
+  ];
+  const starts = subagentStarts(["child"], {
+    isRunning: () => false,
+    runStart: () => NOW - 5_400_000,
+    jobs,
+    parentID: parentsOf({ grand: "child", child: "root" }),
+  });
+  assert.deepEqual(starts, [NOW - 90_000]);
+});
+
+test("subagent starts: an idle subagent without jobs is not busy", () => {
+  const starts = subagentStarts(["child"], {
+    isRunning: () => false,
+    runStart: () => NOW,
+    jobs: [],
+    parentID: parentsOf({ child: "root" }),
+  });
+  assert.deepEqual(starts, []);
 });

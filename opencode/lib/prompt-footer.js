@@ -1,5 +1,6 @@
 // Port of OpenCode 2's built-in prompt footer (opencode.prompt.footer) logic,
-// extended with how long subagents and shells have been running.
+// including its 2.5.1 job and goal rules, extended with how long scripts,
+// subagents and shells have been running.
 
 export function formatDuration(ms) {
   const seconds = Math.floor(ms / 1000);
@@ -59,4 +60,29 @@ export function footerLayout({ width, usage, commands }) {
   const shortcuts = commands ? `${commands} commands` : "";
   if (shortcuts && `${usageText} · ${shortcuts}`.length <= room) return { usage: true, shortcuts: true };
   return { usage: usageText.length <= room, shortcuts: false };
+}
+
+// A subagent job runs in the direct child of the session that started it.
+export function ownedJobs(jobs, sessionID, parentID) {
+  return jobs.filter((job) => {
+    const seen = new Set();
+    let current = job.kind === "subagent" ? job.childSessionID : job.sessionID;
+    while (current && !seen.has(current)) {
+      if (current === sessionID) return true;
+      seen.add(current);
+      current = parentID(current) ?? (job.kind === "subagent" && current === job.childSessionID ? job.sessionID : undefined);
+    }
+    return false;
+  });
+}
+
+export function goalLabel(goal) {
+  if (goal.status === "paused") return "goal paused";
+  if (goal.status === "complete") return "goal met";
+  return "goal";
+}
+
+export function goalDetails(goal) {
+  const status = goal.status === "active" ? "Active" : goal.status === "paused" ? "Paused" : "Met";
+  return `${goal.objective}\n\n◎ ${status}${goal.reason ? `\n${goal.reason}` : ""}`;
 }

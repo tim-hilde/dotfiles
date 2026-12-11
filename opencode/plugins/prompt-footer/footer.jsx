@@ -1,7 +1,8 @@
 /** @jsxImportSource @opentui/solid */
 import { createMemo, createSignal, Match, onCleanup, Show, Switch } from "solid-js";
 import { useTerminalDimensions } from "@opentui/solid";
-import { activityLabel, contextUsage, footerLayout, usageLabel } from "../../lib/prompt-footer.js";
+import { activityLabel, contextUsage, footerLayout, ownedJobs, usageLabel } from "../../lib/prompt-footer.js";
+import { createGoal, GoalStatus } from "./goal.jsx";
 
 const TICK_MS = 1000;
 const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
@@ -17,11 +18,22 @@ function PromptFooter(props) {
 
   const shortcut = (id) => ctx.keymap.shortcuts(id)[0];
 
+  const jobs = createMemo(() => (props.sessionID ? data.job.list(props.sessionID) : []));
+  const parentOf = (id) => data.session.get(id)?.parentID;
+
+  const scripts = createMemo(() => {
+    if (!props.sessionID) return undefined;
+    const own = jobs().filter((job) => job.kind === "codemode" && job.sessionID === props.sessionID);
+    return activityLabel(own.length, "script", own.map((job) => job.time.started), now());
+  });
+
   const subagents = createMemo(() => {
     if (!props.sessionID) return undefined;
     const running = data.session
       .family(props.sessionID)
-      .filter((id) => id !== props.sessionID && props.isRunning(id));
+      .filter(
+        (id) => id !== props.sessionID && (props.isRunning(id) || ownedJobs(jobs(), id, parentOf).length > 0),
+      );
     return activityLabel(running.length, "subagent", running.map(props.runStart), now());
   });
 
@@ -45,7 +57,8 @@ function PromptFooter(props) {
     return [context ? usageLabel(context) : undefined, cost > 0 ? currency.format(cost) : undefined].filter(Boolean);
   });
 
-  const active = () => Boolean(subagents() || shells());
+  const goal = createGoal(ctx, () => props.sessionID);
+  const active = () => Boolean(scripts() || subagents() || shells());
   const layout = createMemo(() =>
     footerLayout({ width: dimensions().width, usage: usage(), commands: shortcut("command.palette.show") }),
   );
@@ -54,7 +67,7 @@ function PromptFooter(props) {
     <Switch>
       <Match when={props.mode === "normal"}>
         <Switch>
-          <Match when={active() || usage().length > 0}>
+          <Match when={active() || goal() || usage().length > 0}>
             <box flexDirection="row" minWidth={0} flexShrink={props.showDetails && layout().usage ? 0 : 1}>
               <Show when={active()}>
                 <box
@@ -67,13 +80,19 @@ function PromptFooter(props) {
                     <Show when={shortcut("session.child.first")}>
                       {(key) => <span style={{ fg: theme.text.base }}>{key()} </span>}
                     </Show>
-                    {[subagents(), shells()].filter(Boolean).join(" · ")}
+                    {[scripts(), subagents(), shells()].filter(Boolean).join(" · ")}
                   </text>
                 </box>
               </Show>
+              <Show when={active() && goal()}>
+                <text wrapMode="none" flexShrink={0} fg={theme.text.muted}>
+                  {" · "}
+                </text>
+              </Show>
+              <GoalStatus ctx={ctx} goal={goal} />
               <Show when={props.showDetails && layout().usage && usage().length > 0}>
                 <text wrapMode="none" flexShrink={0} fg={theme.text.muted}>
-                  {active() ? " · " : ""}
+                  {active() || goal() ? " · " : ""}
                   {usage().join(" · ")}
                 </text>
               </Show>
