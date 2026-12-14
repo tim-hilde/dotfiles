@@ -299,6 +299,65 @@ class OpencodePruneTest(unittest.TestCase):
             conn.commit()
         self.assertFalse(mod.clear_legacy(self.db))
         self.assertEqual(count(self.db, "session"), 1)
+    def seed_for_shrink(self):
+        seed_v1(self.db, ["a", "b"], '{"phase":"completed"}', parts=4, part_bytes=2_000_000)
+        os.environ["FAKE_DB"] = str(self.db)
+
+    def test_full_run_shrinks_file(self):
+        self.seed_for_shrink()
+        before = os.path.getsize(self.db)
+        code, out = run_main()
+        self.assertEqual(code, 0)
+        self.assertLess(os.path.getsize(self.db), before / 4)
+        self.assertEqual(count(self.db, "session"), 0)
+        self.assertEqual(sorted(ids(self.db)), ["c", "c1"])
+        self.assertRegex(out, r"Leere Altdaten aus OpenCode 1 … fertig\n(.|\n)*Fertig: \d+,\d GB → \d+,\d GB\.\n$")
+
+    def test_running_sessions_skip_legacy_and_shrink(self):
+        self.seed_for_shrink()
+        os.environ["FAKE_ACTIVE"] = '{"data":{"c":{"type":"running"},"x":{"type":"running"}}}'
+        _, out = run_main()
+        self.assertIn('Verkleinern übersprungen: „neu" und 1 weitere Session arbeiten gerade. '
+                      "Später einfach nochmal aufrufen.\n", out)
+        self.assertEqual(count(self.db, "session"), 2)
+
+    def test_one_running_session_message(self):
+        self.seed_for_shrink()
+        os.environ["FAKE_ACTIVE"] = '{"data":{"c":{"type":"running"}}}'
+        self.assertIn('Verkleinern übersprungen: „neu" arbeitet gerade. Später einfach nochmal aufrufen.\n',
+                      run_main()[1])
+
+    def test_too_little_disk_skips_shrink(self):
+        self.seed_for_shrink()
+        self.patch(mod, "free_bytes", lambda path: 0)
+        code, out = run_main()
+        self.assertEqual(code, 1)
+        self.assertRegex(out, r"Verkleinern übersprungen: zu wenig Platz, nötig \d+,\d GB, frei 0,0 GB\.\n")
+
+    def test_locked_database_stops_cleanly(self):
+        self.seed_for_shrink()
+        self.patch(mod, "BUSY_TIMEOUT_MS", 100)
+        blocker = sqlite3.connect(self.db, isolation_level=None)
+        self.addCleanup(blocker.close)
+        blocker.execute("BEGIN IMMEDIATE")
+        code, out = run_main()
+        blocker.rollback()
+        self.assertEqual(code, 1)
+        self.assertIn("Datenbank ist gerade gesperrt, später nochmal aufrufen.\n", out)
+        self.assertEqual(count(self.db, "session"), 2)
+
+    def test_busy_checkpoint_reports_incomplete(self):
+        self.seed_for_shrink()
+        self.patch(mod, "BUSY_TIMEOUT_MS", 100)
+        self.patch(mod, "CHECKPOINT_TRIES", 2)
+        self.patch(mod, "CHECKPOINT_WAIT_S", 0)
+        reader = sqlite3.connect(self.db, isolation_level=None)
+        self.addCleanup(reader.close)
+        reader.execute("BEGIN")
+        reader.execute("SELECT count(*) FROM session_v2").fetchone()
+        code, out = run_main()
+        self.assertEqual(code, 1)
+        self.assertIn("Datenbank nicht vollständig verkleinert, später nochmal aufrufen.\n", out)
 
 if __name__ == "__main__":
     unittest.main()

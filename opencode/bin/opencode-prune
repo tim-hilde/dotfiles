@@ -6,6 +6,7 @@ import shutil
 import sqlite3
 import subprocess
 import sys
+import time
 from collections import Counter
 from contextlib import closing
 from dataclasses import dataclass
@@ -14,6 +15,8 @@ from pathlib import Path
 
 DB_PATH = Path.home() / ".local/share/opencode/opencode.db"
 BUSY_TIMEOUT_MS = 10000
+CHECKPOINT_TRIES = 10
+CHECKPOINT_WAIT_S = 1.0
 LEGACY_TABLES = ("part", "message", "todo", "session_share", "session")
 
 
@@ -204,6 +207,47 @@ def clear_legacy(db: Path) -> bool:
         conn.execute("COMMIT")
     return True
 
+def needed_bytes(db: Path) -> int:
+    with closing(sqlite3.connect(f"file:{db}?mode=ro", uri=True)) as conn:
+        used_pages = conn.execute("PRAGMA page_count").fetchone()[0] - conn.execute("PRAGMA freelist_count").fetchone()[0]
+        size = used_pages * conn.execute("PRAGMA page_size").fetchone()[0]
+    return int(size * 1.1) + 500_000_000
+
+
+def compact(db: Path) -> int:
+    before = db.stat().st_size
+    with closing(sqlite3.connect(db, isolation_level=None)) as conn:
+        conn.execute(f"PRAGMA busy_timeout = {BUSY_TIMEOUT_MS}")
+        if conn.execute("PRAGMA quick_check").fetchone()[0] != "ok":
+            print("Datenbank meldet Fehler, nichts verkleinert.")
+            return 1
+        # Keeps VACUUM's temporary copy off the nearly full disk.
+        conn.execute("PRAGMA temp_store = MEMORY")
+        print("Verkleinere die Datenbank, das dauert ein paar Minuten …", flush=True)
+        conn.execute("VACUUM")
+        for _ in range(CHECKPOINT_TRIES):
+            if conn.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0] == 0:
+                break
+            time.sleep(CHECKPOINT_WAIT_S)
+        else:
+            print("Datenbank nicht vollständig verkleinert, später nochmal aufrufen.")
+            return 1
+        if conn.execute("PRAGMA quick_check").fetchone()[0] != "ok":
+            print("Datenbank meldet nach dem Verkleinern Fehler.")
+            return 1
+    print(f"Fertig: {gb(before)} → {gb(db.stat().st_size)}.")
+    return 0
+
+
+def busy_message(active: dict[str, str]) -> str:
+    titles = list(active.values())
+    if len(titles) == 1:
+        who = f"„{titles[0]}\" arbeitet gerade."
+    else:
+        others = len(titles) - 1
+        who = f"„{titles[0]}\" und {others} weitere {'Session' if others == 1 else 'Sessions'} arbeiten gerade."
+    return f"Verkleinern übersprungen: {who} Später einfach nochmal aufrufen."
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         prog="opencode-prune",
@@ -234,7 +278,24 @@ def main(argv: list[str]) -> int:
         print("OpenCode antwortet nicht.")
         return 1
     _, failed = delete_sessions(DB_PATH, plan.roots, cutoff_ms, set(active))
-    return 1 if failed else 0
+    if active:
+        print(busy_message(active))
+        return 1 if failed else 0
 
+    try:
+        if plan.legacy_sessions:
+            print("Leere Altdaten aus OpenCode 1 …", end=" ", flush=True)
+            print("fertig" if clear_legacy(DB_PATH) else "übersprungen, die Umstellung ist nicht abgeschlossen")
+        needed, free = needed_bytes(DB_PATH), free_bytes(DB_PATH)
+        if free < needed:
+            print(f"Verkleinern übersprungen: zu wenig Platz, nötig {gb(needed)}, frei {gb(free)}.")
+            return 1
+        result = compact(DB_PATH)
+    except sqlite3.OperationalError as error:
+        if "locked" not in str(error):
+            raise
+        print("\nDatenbank ist gerade gesperrt, später nochmal aufrufen.")
+        return 1
+    return 1 if failed or result else 0
 if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))
