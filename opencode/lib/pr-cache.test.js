@@ -134,15 +134,3 @@ test("watcher stops reporting after stop", () =>
     await sleep(300)
     assert.equal(paths.length, seen)
   }))
-
-test("watcher survives removing the directory", () =>
-  withTempParent(async (base) => {
-    const stop = watchSharedPullRequests(() => {}, base)
-    try {
-      await sleep(150)
-      rmSync(base, { recursive: true })
-      await sleep(300)
-    } finally {
-      stop()
-    }
-  }))

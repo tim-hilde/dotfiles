@@ -77,9 +77,10 @@ export function watchSharedPullRequests(onChange, base = sharedCacheBase()) {
     const watcher = watch(base, { persistent: false }, (_event, name) => {
       if (typeof name === "string" && name.endsWith(".json")) onChange(join(base, name))
     })
-    watcher.on("error", () => {})
+    watcher.on("error", console.error)
     return () => watcher.close()
-  } catch {
+  } catch (error) {
+    console.error(error)
     return () => {}
   }
 }
