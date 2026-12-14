@@ -18,7 +18,7 @@ import {
   showsChecks,
   truncateEnd,
 } from "../../../lib/pull-request.js"
-import { PR_CACHE_TTL_MS } from "../../../lib/pr-cache.js"
+import { PR_CACHE_TTL_MS, sharedPullRequestPath, watchSharedPullRequests } from "../../../lib/pr-cache.js"
 
 const POLL_MS = 30_000
 const GITHUB_ICON = "\uf408"
@@ -38,6 +38,7 @@ function PullRequestsView(props: {
   fetchPullRequest: (url: string) => Promise<any>
   historyUrls: (sessionID: string) => Promise<string[]>
   track: (urls: string[]) => void
+  sharedChange: () => number
 }) {
   const { data, theme } = props.context
   const [history, setHistory] = createSignal<string[]>([])
@@ -59,6 +60,7 @@ function PullRequestsView(props: {
   )
 
   createEffect(() => {
+    props.sharedChange()
     const current = urls()
     props.track(current)
     if (current.length === 0) return setPullRequests([])
@@ -168,6 +170,11 @@ export default Plugin.define({
     }, PR_CACHE_TTL_MS)
     background.unref?.()
 
+    const [sharedChange, setSharedChange] = createSignal(0)
+    const stopWatching = watchSharedPullRequests((path) => {
+      if (lastUrls.some((url) => sharedPullRequestPath(url) === path)) setSharedChange((n) => n + 1)
+    })
+
     const releaseSlot = context.ui.slot({
       append: "sidebar.content",
       render: (props: { sessionID: string }) => (
@@ -177,11 +184,13 @@ export default Plugin.define({
           fetchPullRequest={fetchPullRequest}
           historyUrls={historyUrls}
           track={track}
+          sharedChange={sharedChange}
         />
       ),
     })
     return () => {
       clearInterval(background)
+      stopWatching()
       releaseSlot()
     }
   },
