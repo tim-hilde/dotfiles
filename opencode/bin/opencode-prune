@@ -152,8 +152,8 @@ def active_sessions(db: Path) -> dict[str, str] | None:
     return {id: titles.get(id) or "(ohne Titel)" for id in ids}
 
 
-def delete_sessions(db: Path, roots: list[Root], cutoff_ms: int, active: set[str]) -> tuple[int, list[str]]:
-    deleted, used, failed = 0, [], []
+def delete_sessions(db: Path, roots: list[Root], cutoff_ms: int, active: set[str]) -> list[str]:
+    used, failed = [], []
     with closing(sqlite3.connect(f"file:{db}?mode=ro", uri=True)) as conn:
         busy_roots = set()
         if active:
@@ -177,9 +177,7 @@ def delete_sessions(db: Path, roots: list[Root], cutoff_ms: int, active: set[str
                                     capture_output=True, timeout=60).returncode == 0
             except subprocess.TimeoutExpired:
                 ok = False
-            if ok:
-                deleted += 1
-            else:
+            if not ok:
                 failed.append(root.id)
     if todo:
         print()
@@ -189,7 +187,8 @@ def delete_sessions(db: Path, roots: list[Root], cutoff_ms: int, active: set[str
         print(f"  {len(used)} übersprungen, weil inzwischen wieder benutzt")
     if failed:
         print(f"  {len(failed)} fehlgeschlagen: {', '.join(failed)}")
-    return deleted, failed
+    return failed
+
 
 def clear_legacy(db: Path) -> bool:
     with closing(sqlite3.connect(db, isolation_level=None)) as conn:
@@ -207,9 +206,11 @@ def clear_legacy(db: Path) -> bool:
         conn.execute("COMMIT")
     return True
 
+
 def needed_bytes(db: Path) -> int:
     with closing(sqlite3.connect(f"file:{db}?mode=ro", uri=True)) as conn:
-        used_pages = conn.execute("PRAGMA page_count").fetchone()[0] - conn.execute("PRAGMA freelist_count").fetchone()[0]
+        used_pages = (conn.execute("PRAGMA page_count").fetchone()[0]
+                      - conn.execute("PRAGMA freelist_count").fetchone()[0])
         size = used_pages * conn.execute("PRAGMA page_size").fetchone()[0]
     return int(size * 1.1) + 500_000_000
 
@@ -248,6 +249,7 @@ def busy_message(active: dict[str, str]) -> str:
         who = f"„{titles[0]}\" und {others} weitere {'Session' if others == 1 else 'Sessions'} arbeiten gerade."
     return f"Verkleinern übersprungen: {who} Später einfach nochmal aufrufen."
 
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         prog="opencode-prune",
@@ -277,7 +279,7 @@ def main(argv: list[str]) -> int:
     if active is None:
         print("OpenCode antwortet nicht.")
         return 1
-    _, failed = delete_sessions(DB_PATH, plan.roots, cutoff_ms, set(active))
+    failed = delete_sessions(DB_PATH, plan.roots, cutoff_ms, set(active))
     if active:
         print(busy_message(active))
         return 1 if failed else 0
@@ -297,5 +299,7 @@ def main(argv: list[str]) -> int:
         print("\nDatenbank ist gerade gesperrt, später nochmal aufrufen.")
         return 1
     return 1 if failed or result else 0
+
+
 if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))

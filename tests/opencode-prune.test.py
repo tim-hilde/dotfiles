@@ -252,8 +252,8 @@ class OpencodePruneTest(unittest.TestCase):
         roots = mod.make_plan(self.db, cutoff_ms(30)).roots
         touch(self.db, "a", days_ago=0)
         with redirect_stdout(io.StringIO()):
-            self.assertEqual(mod.delete_sessions(self.db, roots, cutoff_ms(30), set()), (2, []))
-        self.assertNotIn("/api/session/a\n", read_log())
+            self.assertEqual(mod.delete_sessions(self.db, roots, cutoff_ms(30), set()), [])
+        self.assertEqual(read_log().splitlines(), ["api delete /api/session/g", "api delete /api/session/b"])
 
     def test_skips_tree_with_running_session(self):
         os.environ["FAKE_ACTIVE"] = '{"data":{"a1":{"type":"running"}}}'
