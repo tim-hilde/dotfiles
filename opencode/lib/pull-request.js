@@ -232,14 +232,14 @@ export function reviewTone(state) {
 export function pullRequestFetcher(run, ttl = PR_CACHE_TTL_MS, clock = Date.now, shared = sharedCache) {
   const cache = new Map();
   return (url) => {
-    const hit = cache.get(url);
-    if (hit && clock() - hit.at < ttl) return hit.result;
     let stored;
     try {
       stored = shared.read(url, clock(), ttl);
     } catch {}
     // A hit from the shared file is not pinned in memory: the file is the clock, so the next call reads it again.
     if (stored) return Promise.resolve(stored);
+    const hit = cache.get(url);
+    if (hit && clock() - hit.at < ttl) return hit.result;
     const result = run(url)
       .then(parsePullRequest, () => undefined)
       .then((pr) => {
