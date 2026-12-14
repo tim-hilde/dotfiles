@@ -127,10 +127,6 @@ def format_plan(plan: Plan, days: int, free: int) -> str:
     return "\n".join(lines) + "\n"
 
 
-def nothing_to_do(plan: Plan) -> bool:
-    return not plan.roots and not plan.legacy_sessions and not plan.compact_due
-
-
 def free_bytes(path: Path) -> int:
     return shutil.disk_usage(path.parent).free
 
@@ -262,7 +258,7 @@ def main(argv: list[str]) -> int:
 
     print("Berechne Plan …", file=sys.stderr)
     plan = make_plan(DB_PATH, cutoff_ms)
-    if nothing_to_do(plan):
+    if not plan.roots and not plan.legacy_sessions and not plan.compact_due:
         print("Nichts zu tun.")
         return 0
     sys.stdout.write(format_plan(plan, args.older_than.days, free_bytes(DB_PATH)))
@@ -280,6 +276,11 @@ def main(argv: list[str]) -> int:
         print("OpenCode antwortet nicht.")
         return 1
     failed = delete_sessions(DB_PATH, plan.roots, cutoff_ms, set(active))
+    # A session started during the deletes would lose its writes to the locks below.
+    active = active_sessions(DB_PATH)
+    if active is None:
+        print("OpenCode antwortet nicht.")
+        return 1
     if active:
         print(busy_message(active))
         return 1 if failed else 0

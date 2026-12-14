@@ -46,6 +46,11 @@ FAKE_OPENCODE = """#!/bin/bash
 echo "$*" >> "$FAKE_LOG"
 if [ "$1 $2 $3" = "api get /api/session/active" ]; then
   [ "$FAKE_ACTIVE" = fail ] && exit 1
+  if [ -n "$FAKE_ACTIVE_LATER" ] && [ -e "$FAKE_LOG.active" ]; then
+    printf '%s' "$FAKE_ACTIVE_LATER"
+    exit 0
+  fi
+  touch "$FAKE_LOG.active"
   printf '%s' "$FAKE_ACTIVE"
   exit 0
 fi
@@ -191,6 +196,7 @@ class OpencodePruneTest(unittest.TestCase):
         env = mock.patch.dict(os.environ, {
             "FAKE_LOG": str(self.dir / "log"),
             "FAKE_ACTIVE": '{"data":{}}',
+            "FAKE_ACTIVE_LATER": "",
             "FAKE_FAIL": "",
             "FAKE_DB": "",
             "PATH": f"{fake.parent}:{os.environ['PATH']}",
@@ -358,6 +364,13 @@ class OpencodePruneTest(unittest.TestCase):
         code, out = run_main()
         self.assertEqual(code, 1)
         self.assertIn("Datenbank nicht vollständig verkleinert, später nochmal aufrufen.\n", out)
+    def test_session_started_during_deletes_skips_legacy_and_shrink(self):
+        self.seed_for_shrink()
+        os.environ["FAKE_ACTIVE_LATER"] = '{"data":{"c":{"type":"running"}}}'
+        _, out = run_main()
+        self.assertIn('Verkleinern übersprungen: „neu" arbeitet gerade. Später einfach nochmal aufrufen.\n', out)
+        self.assertNotIn("Verkleinere", out)
+        self.assertEqual(count(self.db, "session"), 2)
 
 if __name__ == "__main__":
     unittest.main()
