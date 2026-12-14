@@ -240,6 +240,45 @@ class OpencodePruneTest(unittest.TestCase):
         self.assertNotIn("Löschen und verkleinern?", out)
         self.assertEqual(read_log(), "")
 
+    def test_deletes_old_roots_oldest_first(self):
+        code, out = run_main()
+        self.assertEqual(
+            [line for line in read_log().splitlines() if "delete" in line],
+            ["api delete /api/session/g", "api delete /api/session/a", "api delete /api/session/b"],
+        )
+        self.assertIn("Lösche Sessions … 3/3\n", out)
+
+    def test_skips_root_used_again_after_plan(self):
+        roots = mod.make_plan(self.db, cutoff_ms(30)).roots
+        touch(self.db, "a", days_ago=0)
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(mod.delete_sessions(self.db, roots, cutoff_ms(30), set()), (2, []))
+        self.assertNotIn("/api/session/a\n", read_log())
+
+    def test_skips_tree_with_running_session(self):
+        os.environ["FAKE_ACTIVE"] = '{"data":{"a1":{"type":"running"}}}'
+        code, out = run_main()
+        self.assertNotIn("api delete /api/session/a\n", read_log())
+        self.assertIn("  1 übersprungen, weil gerade aktiv\n", out)
+
+    def test_failed_delete_continues_and_reports(self):
+        os.environ["FAKE_FAIL"] = "g"
+        code, out = run_main()
+        self.assertEqual(code, 1)
+        self.assertIn("api delete /api/session/b", read_log())
+        self.assertIn("  1 fehlgeschlagen: g\n", out)
+
+    def test_opencode_not_answering_deletes_nothing(self):
+        os.environ["FAKE_ACTIVE"] = "fail"
+        code, out = run_main()
+        self.assertEqual(code, 1)
+        self.assertIn("OpenCode antwortet nicht.\n", out)
+        self.assertNotIn("delete", read_log())
+
+    def test_answer_no_or_eof_deletes_nothing(self):
+        self.assertEqual(run_main(answer="n")[0], 0)
+        self.assertEqual(run_main(answer=EOF)[0], 0)
+        self.assertNotIn("delete", read_log())
 
 if __name__ == "__main__":
     unittest.main()
