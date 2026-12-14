@@ -279,6 +279,26 @@ class OpencodePruneTest(unittest.TestCase):
         self.assertEqual(run_main(answer="n")[0], 0)
         self.assertEqual(run_main(answer=EOF)[0], 0)
         self.assertNotIn("delete", read_log())
+    def test_clears_v1_tables_when_migration_completed(self):
+        seed_v1(self.db, ["a", "b"], '{"phase":"completed"}', parts=2)
+        self.assertTrue(mod.clear_legacy(self.db))
+        for table in ["session", "message", "part", "todo", "session_share"]:
+            self.assertEqual(count(self.db, table), 0)
+        self.assertEqual(count(self.db, "session_v2"), 7)
+
+    def test_clears_v1_rows_of_sessions_already_deleted_in_v2(self):
+        seed_v1(self.db, ["gone"], '{"phase":"completed"}')
+        self.assertTrue(mod.clear_legacy(self.db))
+        self.assertEqual(count(self.db, "session"), 0)
+
+    def test_keeps_v1_tables_unless_migration_completed(self):
+        seed_v1(self.db, ["a"], '{"phase":"sessions"}')
+        self.assertFalse(mod.clear_legacy(self.db))
+        with closing(sqlite3.connect(self.db)) as conn:
+            conn.execute("DELETE FROM kv")
+            conn.commit()
+        self.assertFalse(mod.clear_legacy(self.db))
+        self.assertEqual(count(self.db, "session"), 1)
 
 if __name__ == "__main__":
     unittest.main()

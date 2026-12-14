@@ -13,6 +13,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 DB_PATH = Path.home() / ".local/share/opencode/opencode.db"
+BUSY_TIMEOUT_MS = 10000
+LEGACY_TABLES = ("part", "message", "todo", "session_share", "session")
 
 
 @dataclass
@@ -185,6 +187,22 @@ def delete_sessions(db: Path, roots: list[Root], cutoff_ms: int, active: set[str
     if failed:
         print(f"  {len(failed)} fehlgeschlagen: {', '.join(failed)}")
     return deleted, failed
+
+def clear_legacy(db: Path) -> bool:
+    with closing(sqlite3.connect(db, isolation_level=None)) as conn:
+        conn.execute(f"PRAGMA busy_timeout = {BUSY_TIMEOUT_MS}")
+        migration = conn.execute("SELECT value FROM kv WHERE key = 'migration.v1-v2'").fetchone()
+        if migration is None or json.loads(migration[0]).get("phase") != "completed":
+            return False
+        tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+        if "session" not in tables or not conn.execute("SELECT 1 FROM session LIMIT 1").fetchone():
+            return False
+        conn.execute("BEGIN IMMEDIATE")
+        for table in LEGACY_TABLES:
+            if table in tables:
+                conn.execute(f"DELETE FROM {table}")
+        conn.execute("COMMIT")
+    return True
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
