@@ -87,6 +87,10 @@
       path: k9s/bin/k9s
       relative: true
       create: true
+    $HOME/.local/bin/opencode-prune:
+      path: opencode/bin/opencode-prune
+      relative: true
+      create: true
 
 - shell:
     - command: sudo chsh -s $(which zsh) $USER
