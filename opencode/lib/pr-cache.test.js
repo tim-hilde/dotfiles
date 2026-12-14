@@ -126,6 +126,7 @@ test("watcher stops reporting after stop", () =>
     const stop = watchSharedPullRequests((path) => paths.push(path), base)
     await sleep(150)
     await writeUntil(base, () => paths.length > 0)
+    assert.ok(paths.length > 0)
     stop()
     await sleep(100)
     const seen = paths.length

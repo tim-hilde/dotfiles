@@ -614,6 +614,15 @@ test("fetcher does not write when gh returns nothing it can parse", async () => 
   assert.deepEqual(store.writes, []);
 });
 
+test("fetcher falls back to its own result when the shared file is not fresh", async () => {
+  let calls = 0;
+  const store = shared(undefined);
+  const fetchPr = pullRequestFetcher(async () => (calls++, gh()), 60_000, () => 0, store);
+  const first = await fetchPr("/a");
+  assert.deepEqual(await fetchPr("/a"), first);
+  assert.equal(calls, 1);
+});
+
 test("fetcher prefers a fresh shared file over its own result in memory", async () => {
   let calls = 0;
   let newer;
