@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { INTEREST_BEAT_MS, ensurePoller, lockIsLive, readLock, removeInterest, startPoller, writeInterest } from "./pr-poller.js"
+import { ensurePoller, lockIsLive, readLock, removeInterest, startPoller, writeInterest } from "./pr-poller.js"
 
 const NOW = Date.parse("2026-12-15T10:00:00Z")
 
@@ -17,8 +17,6 @@ const withBase = (run) => {
 }
 
 const writeLock = (base, lock) => writeFileSync(join(base, "poller.lock"), typeof lock === "string" ? lock : JSON.stringify(lock))
-
-test("beats every 10 seconds", () => assert.equal(INTEREST_BEAT_MS, 10_000))
 
 test("writes the same interest format as prs", () =>
   withBase((base) => {
@@ -129,11 +127,18 @@ test("ensurePoller waits 30 s between starts", () =>
     assert.equal(starts, 2)
   }))
 
-test("ensurePoller with a missing command does not throw", async () =>
-  withBase(async (base) => {
-    assert.doesNotThrow(() => ensurePoller(NOW + 2_000_000, base, () => startPoller("prs-does-not-exist-xyz")))
-    await new Promise((resolve) => setTimeout(resolve, 50))
-  }))
+test("startPoller logs only the first failed start", async () => {
+  const logged = mock.method(console, "error", () => {})
+  try {
+    startPoller("prs-does-not-exist-xyz")
+    startPoller("prs-does-not-exist-xyz")
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    const reports = logged.mock.calls.filter((call) => String(call.arguments[0]).includes("could not be started"))
+    assert.equal(reports.length, 1)
+  } finally {
+    logged.mock.restore()
+  }
+})
 
 test("startPoller survives a missing command", async () => {
   assert.doesNotThrow(() => startPoller("prs-does-not-exist-xyz"))

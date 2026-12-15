@@ -6,6 +6,7 @@ import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } 
 import { homedir } from "node:os"
 import { join } from "node:path"
 import { sharedCacheBase } from "./pr-cache.js"
+import { isProcessAlive } from "./tmux-status-reap.js"
 
 export const INTEREST_BEAT_MS = 10_000
 const LOCK_LIVE_MS = 30_000
@@ -14,15 +15,7 @@ const START_INTERVAL_MS = 30_000
 
 let lastStart = -Infinity
 
-const pidAlive = (pid) => {
-  if (!Number.isInteger(pid) || pid <= 0) return false
-  try {
-    process.kill(pid, 0)
-    return true
-  } catch (error) {
-    return error?.code === "EPERM"
-  }
-}
+let startErrorLogged = false
 
 export function writeInterest({ pid, client, org, urls }, now = Date.now(), base = sharedCacheBase()) {
   const directory = join(base, "interest")
@@ -62,7 +55,7 @@ export function readLock(base = sharedCacheBase(), now = Date.now()) {
   return undefined
 }
 
-export function lockIsLive(lock, now, alive = pidAlive) {
+export function lockIsLive(lock, now, alive = isProcessAlive) {
   if (!lock) return false
   if (lock.writing) return true
   return alive(lock.pid) && now - Date.parse(lock.beatAt) < LOCK_LIVE_MS
@@ -70,7 +63,11 @@ export function lockIsLive(lock, now, alive = pidAlive) {
 
 export function startPoller(command = "prs-poll") {
   const child = spawn(command, [], { detached: true, stdio: "ignore", cwd: homedir() })
-  child.on("error", () => {})
+  child.on("error", (error) => {
+    if (startErrorLogged) return
+    startErrorLogged = true
+    console.error("prs-poll could not be started", error)
+  })
   child.unref()
 }
 
