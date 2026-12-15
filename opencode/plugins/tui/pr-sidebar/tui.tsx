@@ -165,8 +165,12 @@ export default Plugin.define({
     let lastUrls: string[] = []
     const announce = () => {
       if (lastUrls.length === 0) return removeInterest(process.pid)
-      writeInterest({ pid: process.pid, client: "sidebar", org: false, urls: lastUrls })
-      ensurePoller()
+      try {
+        writeInterest({ pid: process.pid, client: "sidebar", org: false, urls: lastUrls })
+        ensurePoller()
+      } catch (error) {
+        console.error(error)
+      }
     }
     const track = (urls: string[]) => {
       const changed = urls.length !== lastUrls.length || urls.some((url, index) => url !== lastUrls[index])

@@ -1,5 +1,5 @@
 // Announces which pull requests the sidebar shows to the shared poller (`prs poll`) and starts it when none runs.
-// Same file formats and numbers as src/cache.ts in pr-dashboard.
+// Same file formats and numbers as src/live.ts in pr-dashboard.
 
 import { spawn } from "node:child_process"
 import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
@@ -25,21 +25,16 @@ const pidAlive = (pid) => {
 }
 
 export function writeInterest({ pid, client, org, urls }, now = Date.now(), base = sharedCacheBase()) {
-  try {
-    const directory = join(base, "interest")
-    mkdirSync(directory, { recursive: true, mode: 0o700 })
-    const path = join(directory, `${pid}.json`)
-    const temporary = `${path}.${process.pid}.tmp`
-    writeFileSync(
-      temporary,
-      JSON.stringify({ version: 1, pid, client, updatedAt: new Date(now).toISOString(), org, urls }),
-      { mode: 0o600 },
-    )
-    renameSync(temporary, path)
-    return true
-  } catch {
-    return false
-  }
+  const directory = join(base, "interest")
+  mkdirSync(directory, { recursive: true, mode: 0o700 })
+  const path = join(directory, `${pid}.json`)
+  const temporary = `${path}.${process.pid}.tmp`
+  writeFileSync(
+    temporary,
+    JSON.stringify({ version: 1, pid, client, updatedAt: new Date(now).toISOString(), org, urls }),
+    { mode: 0o600 },
+  )
+  renameSync(temporary, path)
 }
 
 export function removeInterest(pid, base = sharedCacheBase()) {
@@ -82,7 +77,5 @@ export function ensurePoller(now = Date.now(), base = sharedCacheBase(), start =
   const sinceStart = now - lastStart
   if (sinceStart >= 0 && sinceStart < START_INTERVAL_MS) return
   lastStart = now
-  try {
-    start()
-  } catch {}
+  start()
 }

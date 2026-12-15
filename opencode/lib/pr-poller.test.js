@@ -23,11 +23,17 @@ test("beats every 10 seconds", () => assert.equal(INTEREST_BEAT_MS, 10_000))
 test("writes the same interest format as prs", () =>
   withBase((base) => {
     const urls = ["https://github.com/o/r/pull/1"]
-    assert.equal(writeInterest({ pid: 42, client: "sidebar", org: false, urls }, NOW, base), true)
+    writeInterest({ pid: 42, client: "sidebar", org: false, urls }, NOW, base)
     assert.equal(
       readFileSync(join(base, "interest", "42.json"), "utf8"),
       '{"version":1,"pid":42,"client":"sidebar","updatedAt":"2026-12-15T10:00:00.000Z","org":false,"urls":["https://github.com/o/r/pull/1"]}',
     )
+  }))
+
+test("a failing interest write throws", () =>
+  withBase((base) => {
+    mkdirSync(join(base, "interest", "42.json"), { recursive: true })
+    assert.throws(() => writeInterest({ pid: 42, client: "sidebar", org: false, urls: [] }, NOW, base))
   }))
 
 test("removes an interest file and tolerates a missing one", () =>
@@ -115,6 +121,12 @@ test("ensurePoller waits 30 s between starts", () =>
     assert.equal(starts, 1)
     ensurePoller(first + 30_000, base, start)
     assert.equal(starts, 2)
+  }))
+
+test("ensurePoller with a missing command does not throw", async () =>
+  withBase(async (base) => {
+    assert.doesNotThrow(() => ensurePoller(NOW + 2_000_000, base, () => startPoller("prs-does-not-exist-xyz")))
+    await new Promise((resolve) => setTimeout(resolve, 50))
   }))
 
 test("startPoller survives a missing command", async () => {
