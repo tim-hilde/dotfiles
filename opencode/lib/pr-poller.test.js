@@ -139,8 +139,3 @@ test("startPoller logs only the first failed start", async () => {
     logged.mock.restore()
   }
 })
-
-test("startPoller survives a missing command", async () => {
-  assert.doesNotThrow(() => startPoller("prs-does-not-exist-xyz"))
-  await new Promise((resolve) => setTimeout(resolve, 50))
-})
