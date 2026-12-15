@@ -152,6 +152,16 @@ test("finds a pull request URL in a user message", () => {
   assert.deepEqual(findPullRequestUrls(messages), [url(3), url(4)]);
 });
 
+test("finds a pull request URL in a subagent result but not in other background results", () => {
+  const result = (source, body) => ({
+    type: "synthetic",
+    metadata: { source },
+    text: `<background-result kind="${source}" state="completed">\n${body}\n</background-result>`,
+  });
+  const messages = [result("subagent", `PR geöffnet: ${url(5)}`), result("codemode", url(6))];
+  assert.deepEqual(findPullRequestUrls(messages), [url(5)]);
+});
+
 test("ignores the output of other gh and shell commands", () => {
   const messages = [
     assistant(shell("gh pr list", url(4))),

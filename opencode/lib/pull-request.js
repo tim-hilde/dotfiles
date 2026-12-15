@@ -48,6 +48,7 @@ function partUrls(part) {
 
 function messageUrls(message) {
   if (message.type === "user") return textUrls(message.text);
+  if (message.type === "synthetic" && message.metadata?.source === "subagent") return textUrls(message.text);
   if (message.type === "assistant") return (message.content ?? []).flatMap(partUrls);
   return [];
 }
