@@ -19,6 +19,7 @@ import {
   truncateEnd,
 } from "../../../lib/pull-request.js"
 import { PR_CACHE_TTL_MS, sharedPullRequestPath, watchSharedPullRequests } from "../../../lib/pr-cache.js"
+import { INTEREST_BEAT_MS, ensurePoller, removeInterest, writeInterest } from "../../../lib/pr-poller.js"
 
 const POLL_MS = 30_000
 const GITHUB_ICON = "\uf408"
@@ -162,9 +163,18 @@ export default Plugin.define({
 
     // Keep the shared cache warm while the TUI runs, also when the sidebar is not on screen.
     let lastUrls: string[] = []
-    const track = (urls: string[]) => {
-      lastUrls = urls
+    const announce = () => {
+      if (lastUrls.length === 0) return removeInterest(process.pid)
+      writeInterest({ pid: process.pid, client: "sidebar", org: false, urls: lastUrls })
+      ensurePoller()
     }
+    const track = (urls: string[]) => {
+      const changed = urls.length !== lastUrls.length || urls.some((url, index) => url !== lastUrls[index])
+      lastUrls = urls
+      if (changed) announce()
+    }
+    const beat = setInterval(announce, INTEREST_BEAT_MS)
+    beat.unref?.()
     const background = setInterval(() => {
       for (const url of lastUrls) void fetchPullRequest(url)
     }, PR_CACHE_TTL_MS)
@@ -190,6 +200,8 @@ export default Plugin.define({
     })
     return () => {
       clearInterval(background)
+      clearInterval(beat)
+      removeInterest(process.pid)
       stopWatching()
       releaseSlot()
     }

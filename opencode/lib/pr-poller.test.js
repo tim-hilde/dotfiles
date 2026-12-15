@@ -1,0 +1,94 @@
+import { test } from "node:test"
+import assert from "node:assert/strict"
+import { mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync, existsSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { INTEREST_BEAT_MS, ensurePoller, lockIsLive, readLock, removeInterest, startPoller, writeInterest } from "./pr-poller.js"
+
+const NOW = Date.parse("2026-12-15T10:00:00Z")
+
+const withBase = (run) => {
+  const base = mkdtempSync(join(tmpdir(), "pr-poller-"))
+  try {
+    return run(base)
+  } finally {
+    rmSync(base, { recursive: true, force: true })
+  }
+}
+
+const writeLock = (base, lock) => writeFileSync(join(base, "poller.lock"), typeof lock === "string" ? lock : JSON.stringify(lock))
+
+test("beats every 10 seconds", () => assert.equal(INTEREST_BEAT_MS, 10_000))
+
+test("writes the same interest format as prs", () =>
+  withBase((base) => {
+    const urls = ["https://github.com/o/r/pull/1"]
+    assert.equal(writeInterest({ pid: 42, client: "sidebar", org: false, urls }, NOW, base), true)
+    assert.equal(
+      readFileSync(join(base, "interest", "42.json"), "utf8"),
+      '{"version":1,"pid":42,"client":"sidebar","updatedAt":"2026-12-15T10:00:00.000Z","org":false,"urls":["https://github.com/o/r/pull/1"]}',
+    )
+  }))
+
+test("removes an interest file and tolerates a missing one", () =>
+  withBase((base) => {
+    writeInterest({ pid: 42, client: "sidebar", org: false, urls: [] }, NOW, base)
+    removeInterest(42, base)
+    assert.equal(existsSync(join(base, "interest", "42.json")), false)
+    assert.doesNotThrow(() => removeInterest(42, base))
+  }))
+
+test("reads the lock prs writes", () =>
+  withBase((base) => {
+    writeLock(base, { pid: 7, startedAt: "2026-12-15T10:00:00.000Z", beatAt: "2026-12-15T10:00:00.000Z" })
+    const lock = readLock(base)
+    assert.equal(lockIsLive(lock, NOW + 5_000, () => true), true)
+    assert.equal(lockIsLive(lock, NOW + 31_000, () => true), false)
+    assert.equal(lockIsLive(lock, NOW + 5_000, () => false), false)
+  }))
+
+test("a broken lock is dead, unless it is being written right now", () =>
+  withBase((base) => {
+    writeLock(base, "kaputt")
+    assert.equal(lockIsLive(readLock(base), Date.now(), () => true), true)
+    const old = new Date(Date.now() - 5_000)
+    utimesSync(join(base, "poller.lock"), old, old)
+    assert.equal(lockIsLive(readLock(base), Date.now(), () => true), false)
+    writeLock(base, { pid: "x", beatAt: 5 })
+    utimesSync(join(base, "poller.lock"), old, old)
+    assert.equal(lockIsLive(readLock(base), Date.now(), () => true), false)
+    assert.equal(lockIsLive(readLock(join(base, "missing")), Date.now(), () => true), false)
+  }))
+
+test("ensurePoller starts only without a live lock", () =>
+  withBase((base) => {
+    let starts = 0
+    const start = () => void (starts += 1)
+    ensurePoller(NOW, base, start)
+    assert.equal(starts, 1)
+
+    const later = NOW + 100_000
+    writeLock(base, { pid: process.pid, startedAt: new Date(later).toISOString(), beatAt: new Date(later).toISOString() })
+    ensurePoller(later, base, start)
+    assert.equal(starts, 1)
+
+    ensurePoller(later + 100_000, base, start)
+    assert.equal(starts, 2)
+  }))
+
+test("ensurePoller waits 30 s between starts", () =>
+  withBase((base) => {
+    let starts = 0
+    const start = () => void (starts += 1)
+    const first = NOW + 1_000_000
+    ensurePoller(first, base, start)
+    ensurePoller(first + 29_999, base, start)
+    assert.equal(starts, 1)
+    ensurePoller(first + 30_000, base, start)
+    assert.equal(starts, 2)
+  }))
+
+test("startPoller survives a missing command", async () => {
+  assert.doesNotThrow(() => startPoller("prs-does-not-exist-xyz"))
+  await new Promise((resolve) => setTimeout(resolve, 50))
+})
