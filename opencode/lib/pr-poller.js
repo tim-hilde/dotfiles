@@ -1,4 +1,4 @@
-// Announces which pull requests the sidebar shows to the shared poller (`prs poll`) and starts it when none runs.
+// Announces which pull requests the sidebar shows to the shared poller (`prs-poll`) and starts it when none runs.
 // Same file formats and numbers as src/live.ts in pr-dashboard.
 
 import { spawn } from "node:child_process"
@@ -40,7 +40,9 @@ export function writeInterest({ pid, client, org, urls }, now = Date.now(), base
 export function removeInterest(pid, base = sharedCacheBase()) {
   try {
     rmSync(join(base, "interest", `${pid}.json`), { force: true })
-  } catch {}
+  } catch (error) {
+    console.error(error)
+  }
 }
 
 export function readLock(base = sharedCacheBase(), now = Date.now()) {
@@ -66,8 +68,8 @@ export function lockIsLive(lock, now, alive = pidAlive) {
   return alive(lock.pid) && now - Date.parse(lock.beatAt) < LOCK_LIVE_MS
 }
 
-export function startPoller(command = "prs") {
-  const child = spawn(command, ["poll"], { detached: true, stdio: "ignore", cwd: homedir() })
+export function startPoller(command = "prs-poll") {
+  const child = spawn(command, [], { detached: true, stdio: "ignore", cwd: homedir() })
   child.on("error", () => {})
   child.unref()
 }

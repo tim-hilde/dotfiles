@@ -1,4 +1,4 @@
-import { test } from "node:test"
+import { mock, test } from "node:test"
 import assert from "node:assert/strict"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -47,7 +47,13 @@ test("removes an interest file and tolerates a missing one", () =>
 test("removing an interest file never throws", () =>
   withBase((base) => {
     mkdirSync(join(base, "interest", "42.json"), { recursive: true })
-    assert.doesNotThrow(() => removeInterest(42, base))
+    const logged = mock.method(console, "error", () => {})
+    try {
+      assert.doesNotThrow(() => removeInterest(42, base))
+      assert.equal(logged.mock.callCount(), 1)
+    } finally {
+      logged.mock.restore()
+    }
   }))
 
 test("reads the lock prs writes", () =>
