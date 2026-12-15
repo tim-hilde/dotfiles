@@ -15,6 +15,7 @@ const START_INTERVAL_MS = 30_000
 let lastStart = -Infinity
 
 const pidAlive = (pid) => {
+  if (!Number.isInteger(pid) || pid <= 0) return false
   try {
     process.kill(pid, 0)
     return true
@@ -42,17 +43,24 @@ export function writeInterest({ pid, client, org, urls }, now = Date.now(), base
 }
 
 export function removeInterest(pid, base = sharedCacheBase()) {
-  rmSync(join(base, "interest", `${pid}.json`), { force: true })
+  try {
+    rmSync(join(base, "interest", `${pid}.json`), { force: true })
+  } catch {}
 }
 
-export function readLock(base = sharedCacheBase()) {
+export function readLock(base = sharedCacheBase(), now = Date.now()) {
   const path = join(base, "poller.lock")
   try {
     const lock = JSON.parse(readFileSync(path, "utf8"))
-    if (Number.isInteger(lock?.pid) && Number.isFinite(Date.parse(lock?.beatAt ?? ""))) return lock
+    if (
+      Number.isInteger(lock?.pid) &&
+      Number.isFinite(Date.parse(lock?.startedAt ?? "")) &&
+      Number.isFinite(Date.parse(lock?.beatAt ?? ""))
+    )
+      return lock
   } catch {}
   try {
-    if (Date.now() - statSync(path).mtimeMs < LOCK_WRITING_MS) return { writing: true }
+    if (now - statSync(path).mtimeMs < LOCK_WRITING_MS) return { writing: true }
   } catch {}
   return undefined
 }
@@ -70,7 +78,7 @@ export function startPoller(command = "prs") {
 }
 
 export function ensurePoller(now = Date.now(), base = sharedCacheBase(), start = startPoller) {
-  if (lockIsLive(readLock(base), now)) return
+  if (lockIsLive(readLock(base, now), now)) return
   const sinceStart = now - lastStart
   if (sinceStart >= 0 && sinceStart < START_INTERVAL_MS) return
   lastStart = now

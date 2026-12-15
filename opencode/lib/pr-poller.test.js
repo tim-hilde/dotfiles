@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync, existsSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { INTEREST_BEAT_MS, ensurePoller, lockIsLive, readLock, removeInterest, startPoller, writeInterest } from "./pr-poller.js"
@@ -38,6 +38,12 @@ test("removes an interest file and tolerates a missing one", () =>
     assert.doesNotThrow(() => removeInterest(42, base))
   }))
 
+test("removing an interest file never throws", () =>
+  withBase((base) => {
+    mkdirSync(join(base, "interest", "42.json"), { recursive: true })
+    assert.doesNotThrow(() => removeInterest(42, base))
+  }))
+
 test("reads the lock prs writes", () =>
   withBase((base) => {
     writeLock(base, { pid: 7, startedAt: "2026-12-15T10:00:00.000Z", beatAt: "2026-12-15T10:00:00.000Z" })
@@ -49,15 +55,38 @@ test("reads the lock prs writes", () =>
 
 test("a broken lock is dead, unless it is being written right now", () =>
   withBase((base) => {
+    const path = join(base, "poller.lock")
+    const touch = (ageMs) => utimesSync(path, new Date(NOW - ageMs), new Date(NOW - ageMs))
     writeLock(base, "kaputt")
-    assert.equal(lockIsLive(readLock(base), Date.now(), () => true), true)
-    const old = new Date(Date.now() - 5_000)
-    utimesSync(join(base, "poller.lock"), old, old)
-    assert.equal(lockIsLive(readLock(base), Date.now(), () => true), false)
-    writeLock(base, { pid: "x", beatAt: 5 })
-    utimesSync(join(base, "poller.lock"), old, old)
-    assert.equal(lockIsLive(readLock(base), Date.now(), () => true), false)
-    assert.equal(lockIsLive(readLock(join(base, "missing")), Date.now(), () => true), false)
+    touch(500)
+    assert.equal(lockIsLive(readLock(base, NOW), NOW, () => true), true)
+    touch(5_000)
+    assert.equal(lockIsLive(readLock(base, NOW), NOW, () => true), false)
+    assert.equal(lockIsLive(readLock(join(base, "missing"), NOW), NOW, () => true), false)
+  }))
+
+test("a lock without a valid pid, startedAt or beatAt is unreadable", () =>
+  withBase((base) => {
+    const iso = "2026-12-15T10:00:00.000Z"
+    const path = join(base, "poller.lock")
+    for (const lock of [
+      { pid: "x", startedAt: iso, beatAt: iso },
+      { pid: 7, beatAt: iso },
+      { pid: 7, startedAt: iso },
+      { pid: 7, startedAt: "no date", beatAt: iso },
+    ]) {
+      writeLock(base, lock)
+      utimesSync(path, new Date(NOW - 5_000), new Date(NOW - 5_000))
+      assert.equal(readLock(base, NOW), undefined)
+      utimesSync(path, new Date(NOW - 500), new Date(NOW - 500))
+      assert.equal(lockIsLive(readLock(base, NOW), NOW, () => true), true)
+    }
+  }))
+
+test("a lock with pid 0 is not alive", () =>
+  withBase((base) => {
+    writeLock(base, { pid: 0, startedAt: "2026-12-15T10:00:00.000Z", beatAt: "2026-12-15T10:00:00.000Z" })
+    assert.equal(lockIsLive(readLock(base, NOW), NOW), false)
   }))
 
 test("ensurePoller starts only without a live lock", () =>
