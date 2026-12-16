@@ -43,7 +43,7 @@ Before presenting the user with two or more implementation approaches, use desig
 
 Before you build something that a person sees or hears (a screen, a sentence the voice agent says, a message, a report), show it as it will be: the exact sentences in a sample dialog, a mockup or screenshot, or three sample outputs. Get the approval on that, not on a description of it.
 
-Before you build handling for a case, count how often the case occurs in real data (the production database, Langfuse, logs) and give the number. If the case is rare, say so and ask before you build.
+Before you build handling for a case, count how often the case occurs in real data (the production database, Tempo traces via the `tempo-traces` skill, logs) and give the number. If the case is rare, say so and ask before you build.
 
 When the user asks a question, answer it before you edit files or run implementation commands. When you respond to feedback or an analysis, first say whether you agree or disagree, then what you changed.
 
