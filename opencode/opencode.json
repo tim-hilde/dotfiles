@@ -183,10 +183,6 @@
         "type": "remote",
         "url": "https://docs.livekit.io/mcp"
       },
-      "langfuse-docs": {
-        "type": "remote",
-        "url": "https://langfuse.com/api/mcp"
-      },
       "notion": {
         "type": "remote",
         "url": "https://mcp.notion.com/mcp",
