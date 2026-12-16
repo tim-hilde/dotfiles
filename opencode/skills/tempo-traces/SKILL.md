@@ -42,7 +42,9 @@ const toMs = (v, now = Date.now()) => {
   if (/^\d+$/.test(v)) return Number(v);
   const m = /^now(?:-(\d+)([smhdw]))?$/.exec(v);
   if (m) return now - (m[1] ? m[1] * { s: 1e3, m: 6e4, h: 36e5, d: DAY, w: 7 * DAY }[m[2]] : 0);
-  return Date.parse(v);
+  const t = Date.parse(v);
+  if (Number.isNaN(t)) throw new Error(`cannot read the link's time "${v}": ask for absolute start and end times`);
+  return t;
 };
 // kind: "call" or "chat", only needed for a bare session ID
 async function findTraces(input, kind) {
@@ -51,8 +53,10 @@ async function findTraces(input, kind) {
   if (input.startsWith("http")) {
     const pane = Object.values(JSON.parse(new URL(input).searchParams.get("panes")))[0];
     const q = pane.queries[0];
-    if (q.queryType === "traceId") return [{ traceID: q.query.padStart(32, "0") }];
-    query = q.query; from = toMs(pane.range.from); to = toMs(pane.range.to);
+    if (q.queryType === "traceqlSearch") throw new Error("link from Grafana's Search tab: open it in the TraceQL tab and copy the link again");
+    const text = (q.query ?? "").trim();
+    if (q.queryType === "traceId" || /^[0-9a-f]+$/i.test(text)) return [{ traceID: text.padStart(32, "0") }];
+    query = text; from = toMs(pane.range.from); to = toMs(pane.range.to);
   } else {
     query = `{ ${kind === "chat" ? "span.session.id" : "span.langfuse.session.id"} = "${input}" }`;
   }
@@ -61,7 +65,9 @@ async function findTraces(input, kind) {
     const start = Math.max(from, end - STEP);
     const r = await g.grafana_api_request({ endpoint: `/api/datasources/proxy/uid/tempo/api/search?q=${encodeURIComponent(query)}&limit=1000&spss=1&start=${Math.floor(start / 1000)}&end=${Math.ceil(end / 1000)}` });
     if (r.status !== 200) throw new Error(`search ${r.status}: ${JSON.stringify(r.data).slice(0, 200)}`);
-    for (const t of r.data.traces ?? []) found.set(t.traceID, t);
+    const list = r.data.traces ?? [];
+    if (list.length >= 1000) throw new Error(`1000 traces between ${new Date(start).toISOString()} and ${new Date(end).toISOString()}: narrow the query or the range`);
+    for (const t of list) found.set(t.traceID, t);
   }
   return [...found.values()]
     .map(t => ({ traceID: t.traceID.padStart(32, "0"), start: new Date(Number(BigInt(t.startTimeUnixNano) / 1000000n)).toISOString(), root: t.rootTraceName ?? "(root span missing)", ms: t.durationMs }))
@@ -91,7 +97,7 @@ async function loadSpans(traceID) {
 ```
 ## Recipe 2: summarize a trace
 
-Prints a header (service, environment, Kommune, session, release, tags, scores by name) and the span tree with start offset, duration, model and tokens, tool names, input preview and problem flags. Folds runs of three or more identical quiet siblings, hides `*_run` spans and score spans. About 3 KB for a chat turn and 9–19 KB for a 3–5-minute call.
+Prints a header (service, environment, Kommune, session, release, tags, scores by name) and the span tree with start offset, duration, model and tokens, tool names, input preview and problem flags. Folds runs of three or more identical quiet siblings, hides `*_run` spans and score spans. About 3 KB for a chat turn and about 5 KB per minute of a call (48 KB for a 10-minute call): for a call over 5 minutes, write the summary to a file and read it in parts.
 
 ```js
 async function summarize(traceID) {
@@ -160,7 +166,7 @@ return await summarize("<trace ID>");
 
 ## Recipe 3: inspect one span (LLM call, tool call, failure)
 
-Prints every attribute of the nth span with that name (`-1` = last). Values over 300 characters go to `$TMPDIR/opencode/tempo/<trace>/<span>-<attribute>.txt`; the output shows path, size and the first 120 characters. Read a file with `read` and `offset`/`limit`, never whole.
+Prints every attribute of the nth span with that name (`-1` = last). Values over 300 characters go to `$TMPDIR/opencode/tempo/<trace>/<span>-<attribute>.txt`; the output shows path, size and the first 120 characters. Read a file with `read` and `offset`/`limit`, never whole. Writing files from `execute` needs edit permission: agents without it (plan, explore, reviewer) get `Permission denied: edit`, so run this recipe from a session that may edit.
 
 ```js
 const TMP = (await tools.shell({ command: 'printf %s "$TMPDIR"' })).output.replace(/\/?$/, "/") + "opencode/tempo";
