@@ -21,7 +21,7 @@ Traces of merlin-spricht and merlin-schreibt live in Grafana Tempo behind https:
 | Problems | OTel status is usually `unset`. Look at `langfuse.observation.level` (WARNING/ERROR), `langfuse.observation.status_message`, `exception` events, and spans `network.timeout.<dep>` / `network.connection.<dep>` (`langfuse.observation.metadata.dependency`, `.error_type`, `.operation`, `.attempt`) |
 | Scores | spans named `merlin.score` (`merlin.score.name`, `merlin.score.value`), e.g. `Call Outcome`, `Tool Errors` |
 | LLM calls | spricht `llm_request`: `gen_ai.system_instructions`, `gen_ai.input.messages`, `gen_ai.output.messages`, `gen_ai.usage.*`, and `gen_ai.tool.definitions` (the tools offered to the model; compare it across a call's `llm_request` spans to see when tools disappeared). schreibt `llm.synthesis` / `llm.toolRouting` / `llm.queryRewrite`: system prompt in `langfuse.observation.metadata.instructions`, `langfuse.observation.input/output`; `llm.synthesis` input is only the tool output, the history is behind `langfuse.observation.metadata.previous_response_id` |
-| Redaction | calls without recording consent (tag `consent:denied`) carry `[REDACTED - NO CONSENT]` instead of caller and prompt text |
+| Redaction | calls without recording consent (tag `consent:denied`) carry `[REDACTED - NO CONSENT]` instead of caller and prompt text, and instead of `gen_ai.tool.definitions`: there you can see only whether a request offered tools, not which |
 | Retention | 30 days. Prod traces exist from 2026-12-10 (partial that day); earlier days have no data, which is not the same as zero cases |
 | Search limits | one search covers at most 168 h; a proxy search can time out once, so retry it |
 
@@ -67,8 +67,9 @@ async function findTraces(input, kind) {
       query = text; from = toMs(pane.range.from); to = toMs(pane.range.to);
     }
   } else {
-    query = `{ ${kind === "chat" ? "span.session.id" : "span.langfuse.session.id"} = "${input}" }`;
-  }  const found = new Map();
+    query = `{ ${SESSION_ATTR[kind === "chat" ? "schreibt" : "spricht"]} = ${JSON.stringify(input)} }`;
+  }
+  const found = new Map();
   for (let end = to; end > from; end -= STEP) {
     const start = Math.max(from, end - STEP);
     const r = await g.grafana_api_request({ endpoint: `/api/datasources/proxy/uid/tempo/api/search?q=${encodeURIComponent(query)}&limit=1000&spss=1&start=${Math.floor(start / 1000)}&end=${Math.ceil(end / 1000)}` });
@@ -103,7 +104,9 @@ async function loadSpans(traceID) {
   if (t.status === "PARTIAL") spans.partial = t.message ?? "Tempo returned only part of this trace";
   return spans;
 }
-```## Recipe 2: summarize a trace
+```
+
+## Recipe 2: summarize a trace
 
 Prints a header (service, environment, Kommune, session, release, tags, scores by name) and the span tree with start offset, duration, model and tokens, tool names, input preview and problem flags. Folds runs of three or more identical quiet siblings, hides `*_run` spans and score spans. About 3 KB for a chat turn and about 5 KB per minute of a call (48 KB for a 10-minute call): for a call over 5 minutes, write the summary to a file and read it in parts.
 
