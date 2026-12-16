@@ -7,7 +7,7 @@ description: Use when working with traces of Merlin's merlin-spricht (phone call
 
 Traces of merlin-spricht and merlin-schreibt live in Grafana Tempo behind https://grafana.hallomerlin.de. Read them with the `merlin-grafana` MCP tools inside `execute` (datasource UID `tempo`).
 
-**Core rule: a full trace never leaves the script.** One trace is 180–300 KB. Fetch, filter and summarize inside one `execute` and return only the summary; long attribute values go to files. Code Mode has no imports, no `new Function` and no `process`: paste the recipe function into each script.
+**Core rule: a full trace never leaves the script.** One trace is 0.2–1.6 MB. Fetch, filter and summarize inside one `execute` and return only the summary; long attribute values go to files. Code Mode has no imports, no `new Function` and no `process`: paste the recipe function into each script.
 
 ## Facts
 
@@ -70,14 +70,32 @@ async function findTraces(input, kind) {
 return await findTraces("<link, trace ID or session ID>", "call");
 ```
 
-## Recipe 2: summarize a trace
+## Span loader (paste above recipe 2 or 3)
 
-Prints a header (service, environment, Kommune, session, release, tags, scores by name) and the span tree with start offset, duration, model and tokens, tool names, input preview and problem flags. Folds runs of three or more identical quiet siblings, hides `*_run` spans and score spans. About 3 KB for a chat turn, 9 KB for a 5-minute call.
+`get_tempo_trace` returns flat spans for some traces and nested OTLP for others (often long or transferred calls); the loader turns both into one shape.
 
 ```js
 const g = tools["merlin-grafana"];
+async function loadSpans(traceID) {
+  const t = await g.get_tempo_trace({ datasourceUid: "tempo", trace_id: traceID });
+  if (t.spans) return t.spans;
+  const ms = nanos => Number(BigInt(nanos) / 1000n) / 1000;
+  return t.trace.services.flatMap(svc => svc.scopes.flatMap(sc => sc.spans.map(s => ({
+    id: s.spanId, parentId: s.parentSpanId, name: s.name, serviceName: svc.serviceName,
+    startTimeMs: ms(s.startTimeUnixNano), durationMs: s.durationMs,
+    status: s.status?.code === "STATUS_CODE_ERROR" ? "error" : "unset", statusMessage: s.status?.message,
+    attributes: { ...Object.fromEntries(Object.entries(svc.resource ?? {}).map(([k, v]) => [`resource.${k}`, v])), ...s.attributes },
+    events: (s.events ?? []).map(e => ({ name: e.name, timeMs: ms(e.timeUnixNano), attributes: e.attributes })),
+  }))));
+}
+```
+## Recipe 2: summarize a trace
+
+Prints a header (service, environment, Kommune, session, release, tags, scores by name) and the span tree with start offset, duration, model and tokens, tool names, input preview and problem flags. Folds runs of three or more identical quiet siblings, hides `*_run` spans and score spans. About 3 KB for a chat turn and 9–19 KB for a 3–5-minute call.
+
+```js
 async function summarize(traceID) {
-  const { spans } = await g.get_tempo_trace({ datasourceUid: "tempo", trace_id: traceID });
+  const spans = await loadSpans(traceID);
   const A = s => s.attributes ?? {};
   const first = k => spans.map(s => A(s)[k]).find(v => v != null);
   const t0 = Math.min(...spans.map(s => s.startTimeMs));
@@ -85,7 +103,7 @@ async function summarize(traceID) {
   const cut = (v, n) => String(v).replace(/\s+/g, " ").slice(0, n);
   const flags = s => {
     const a = A(s), f = [];
-    if (s.status === "error") f.push("STATUS=error");
+    if (s.status === "error") f.push(s.statusMessage ? `STATUS=error "${cut(s.statusMessage, 100)}"` : "STATUS=error");
     if (["WARNING", "ERROR"].includes(a["langfuse.observation.level"])) f.push(a["langfuse.observation.level"]);
     if (a["langfuse.observation.status_message"]) f.push(`"${cut(a["langfuse.observation.status_message"], 100)}"`);
     for (const e of s.events ?? []) if (e.name === "exception") f.push(`exception "${cut(e.attributes?.["exception.message"] ?? "", 100)}"`);
@@ -145,14 +163,13 @@ return await summarize("<trace ID>");
 Prints every attribute of the nth span with that name (`-1` = last). Values over 300 characters go to `$TMPDIR/opencode/tempo/<trace>/<span>-<attribute>.txt`; the output shows path, size and the first 120 characters. Read a file with `read` and `offset`/`limit`, never whole.
 
 ```js
-const g = tools["merlin-grafana"];
 const TMP = (await tools.shell({ command: 'printf %s "$TMPDIR"' })).output.replace(/\/?$/, "/") + "opencode/tempo";
 async function inspectSpan(traceID, spanName, nth = -1) {
-  const { spans } = await g.get_tempo_trace({ datasourceUid: "tempo", trace_id: traceID });
+  const spans = await loadSpans(traceID);
   const hits = spans.filter(s => s.name === spanName).sort((a, b) => a.startTimeMs - b.startTimeMs);
   const s = hits.at(nth);
   if (!s) return `no span ${spanName} (found ${hits.length})`;
-  const lines = [`${s.name} #${hits.indexOf(s) + 1}/${hits.length} id=${s.id} ${Math.round(s.durationMs)}ms status=${s.status}`];
+  const lines = [`${s.name} #${hits.indexOf(s) + 1}/${hits.length} id=${s.id} ${Math.round(s.durationMs)}ms status=${s.status}${s.statusMessage ? ` "${s.statusMessage.slice(0, 300)}"` : ""}`];
   for (const [k, v] of Object.entries(s.attributes ?? {}).sort()) {
     const text = typeof v === "string" ? v : JSON.stringify(v);
     if (text.length <= 300) { lines.push(`  ${k} = ${text}`); continue; }
@@ -175,7 +192,8 @@ async function countTraces(selector, fromIso, toIso) {
   const DAY = 864e5, end = Date.parse(toIso), traces = new Map(), byDay = {};
   for (let s = Date.parse(fromIso); s < end; s += DAY) {
     const q = encodeURIComponent(`${selector} | select(name)`);
-    const r = await g.grafana_api_request({ endpoint: `/api/datasources/proxy/uid/tempo/api/search?q=${q}&limit=1000&spss=100&start=${s / 1000}&end=${Math.min(s + DAY, end) / 1000}` });
+    const r = await g.grafana_api_request({ endpoint: `/api/datasources/proxy/uid/tempo/api/search?q=${q}&limit=1000&spss=100&start=${Math.floor(s / 1000)}&end=${Math.ceil(Math.min(s + DAY, end) / 1000)}` });
+    if (r.status !== 200) throw new Error(`search ${r.status}: ${JSON.stringify(r.data).slice(0, 200)}`);
     const list = r.data.traces ?? [];
     if (list.length >= 1000) throw new Error(`1000 traces on ${new Date(s).toISOString()}: use shorter windows`);
     byDay[new Date(s).toISOString().slice(0, 10)] = list.length;
