@@ -16,11 +16,11 @@ Traces of merlin-spricht and merlin-schreibt live in Grafana Tempo behind https:
 | Services | `resource.service.name` = `merlin-spricht` (calls, Python/livekit) or `merlin-schreibt` (chat, Node) |
 | Environment | `resource.deployment.environment` = `prod` or `staging` |
 | Root spans | call: `agent_session` (a transferred call has two; some traces lose their root span); chat: one trace per user turn, root `chat.userTurn` |
-| Session IDs | call: `span.langfuse.session.id`; chat: `span.session.id` (one trace per turn) |
+| Session IDs | call: `span.langfuse.session.id`; chat: `span.session.id` (one trace per turn). A ticket's `links.grafana` is an Explore link (merlin-dashboard `main`) or the Traces plugin page `/a/merlin-traces-app/session/<spricht\|schreibt>/<id>?from=&to=` (merlin-dashboard `staging` since 2026-12-14); recipe 1 reads both |
 | Trace-level attrs (repeated on every span) | `langfuse.trace.name` ("<Kommune> - sip_call"), `municipality.short_name`, `langfuse.release`, `langfuse.trace.tags` |
 | Problems | OTel status is usually `unset`. Look at `langfuse.observation.level` (WARNING/ERROR), `langfuse.observation.status_message`, `exception` events, and spans `network.timeout.<dep>` / `network.connection.<dep>` (`langfuse.observation.metadata.dependency`, `.error_type`, `.operation`, `.attempt`) |
 | Scores | spans named `merlin.score` (`merlin.score.name`, `merlin.score.value`), e.g. `Call Outcome`, `Tool Errors` |
-| LLM calls | spricht `llm_request`: `gen_ai.system_instructions`, `gen_ai.input.messages`, `gen_ai.output.messages`, `gen_ai.usage.*`. schreibt `llm.synthesis` / `llm.toolRouting` / `llm.queryRewrite`: system prompt in `langfuse.observation.metadata.instructions`, `langfuse.observation.input/output`; `llm.synthesis` input is only the tool output, the history is behind `langfuse.observation.metadata.previous_response_id` |
+| LLM calls | spricht `llm_request`: `gen_ai.system_instructions`, `gen_ai.input.messages`, `gen_ai.output.messages`, `gen_ai.usage.*`, and `gen_ai.tool.definitions` (the tools offered to the model; compare it across a call's `llm_request` spans to see when tools disappeared). schreibt `llm.synthesis` / `llm.toolRouting` / `llm.queryRewrite`: system prompt in `langfuse.observation.metadata.instructions`, `langfuse.observation.input/output`; `llm.synthesis` input is only the tool output, the history is behind `langfuse.observation.metadata.previous_response_id` |
 | Redaction | calls without recording consent (tag `consent:denied`) carry `[REDACTED - NO CONSENT]` instead of caller and prompt text |
 | Retention | 30 days. Prod traces exist from 2026-12-10 (partial that day); earlier days have no data, which is not the same as zero cases |
 | Search limits | one search covers at most 168 h; a proxy search can time out once, so retry it |
@@ -38,6 +38,7 @@ Traces of merlin-spricht and merlin-schreibt live in Grafana Tempo behind https:
 ```js
 const g = tools["merlin-grafana"];
 const DAY = 864e5, STEP = 167 * 36e5; // windows under Tempo's 168 h limit
+const SESSION_ATTR = { spricht: "span.langfuse.session.id", schreibt: "span.session.id" };
 const toMs = (v, now = Date.now()) => {
   if (/^\d+$/.test(v)) return Number(v);
   const m = /^now(?:-(\d+)([smhdw]))?$/.exec(v);
@@ -51,16 +52,23 @@ async function findTraces(input, kind) {
   if (/^[0-9a-f]{16,32}$/i.test(input)) return [{ traceID: input.padStart(32, "0") }];
   let query, from = Date.now() - 30 * DAY, to = Date.now();
   if (input.startsWith("http")) {
-    const pane = Object.values(JSON.parse(new URL(input).searchParams.get("panes")))[0];
-    const q = pane.queries[0];
-    if (q.queryType === "traceqlSearch") throw new Error("link from Grafana's Search tab: open it in the TraceQL tab and copy the link again");
-    const text = (q.query ?? "").trim();
-    if (q.queryType === "traceId" || /^[0-9a-f]+$/i.test(text)) return [{ traceID: text.padStart(32, "0") }];
-    query = text; from = toMs(pane.range.from); to = toMs(pane.range.to);
+    const url = new URL(input);
+    const session = /^\/a\/merlin-traces-app\/session\/([^/]+)\/([^/]+)$/.exec(url.pathname);
+    if (session) {
+      if (!SESSION_ATTR[session[1]]) throw new Error(`unknown app "${session[1]}" in the link`);
+      query = `{ ${SESSION_ATTR[session[1]]} = ${JSON.stringify(decodeURIComponent(session[2]))} }`;
+      if (url.searchParams.has("from") && url.searchParams.has("to")) { from = toMs(url.searchParams.get("from")); to = toMs(url.searchParams.get("to")); }
+    } else {
+      const pane = Object.values(JSON.parse(url.searchParams.get("panes")))[0];
+      const q = pane.queries[0];
+      if (q.queryType === "traceqlSearch") throw new Error("link from Grafana's Search tab: open it in the TraceQL tab and copy the link again");
+      const text = (q.query ?? "").trim();
+      if (q.queryType === "traceId" || /^[0-9a-f]+$/i.test(text)) return [{ traceID: text.padStart(32, "0") }];
+      query = text; from = toMs(pane.range.from); to = toMs(pane.range.to);
+    }
   } else {
     query = `{ ${kind === "chat" ? "span.session.id" : "span.langfuse.session.id"} = "${input}" }`;
-  }
-  const found = new Map();
+  }  const found = new Map();
   for (let end = to; end > from; end -= STEP) {
     const start = Math.max(from, end - STEP);
     const r = await g.grafana_api_request({ endpoint: `/api/datasources/proxy/uid/tempo/api/search?q=${encodeURIComponent(query)}&limit=1000&spss=1&start=${Math.floor(start / 1000)}&end=${Math.ceil(end / 1000)}` });
@@ -84,18 +92,18 @@ return await findTraces("<link, trace ID or session ID>", "call");
 const g = tools["merlin-grafana"];
 async function loadSpans(traceID) {
   const t = await g.get_tempo_trace({ datasourceUid: "tempo", trace_id: traceID });
-  if (t.spans) return t.spans;
   const ms = nanos => Number(BigInt(nanos) / 1000n) / 1000;
-  return t.trace.services.flatMap(svc => svc.scopes.flatMap(sc => sc.spans.map(s => ({
+  const spans = t.spans ?? t.trace.services.flatMap(svc => svc.scopes.flatMap(sc => sc.spans.map(s => ({
     id: s.spanId, parentId: s.parentSpanId, name: s.name, serviceName: svc.serviceName,
     startTimeMs: ms(s.startTimeUnixNano), durationMs: s.durationMs,
     status: s.status?.code === "STATUS_CODE_ERROR" ? "error" : "unset", statusMessage: s.status?.message,
     attributes: { ...Object.fromEntries(Object.entries(svc.resource ?? {}).map(([k, v]) => [`resource.${k}`, v])), ...s.attributes },
     events: (s.events ?? []).map(e => ({ name: e.name, timeMs: ms(e.timeUnixNano), attributes: e.attributes })),
   }))));
+  if (t.status === "PARTIAL") spans.partial = t.message ?? "Tempo returned only part of this trace";
+  return spans;
 }
-```
-## Recipe 2: summarize a trace
+```## Recipe 2: summarize a trace
 
 Prints a header (service, environment, Kommune, session, release, tags, scores by name) and the span tree with start offset, duration, model and tokens, tool names, input preview and problem flags. Folds runs of three or more identical quiet siblings, hides `*_run` spans and score spans. About 3 KB for a chat turn and about 5 KB per minute of a call (48 KB for a 10-minute call): for a call over 5 minutes, write the summary to a file and read it in parts.
 
@@ -154,7 +162,7 @@ async function summarize(traceID) {
   }
   const scoreText = [...scores].map(([k, v]) => v.length === 1 ? `${k}=${cut(v[0], 40)}` : `${k}×${v.length} avg=${Math.round(v.reduce((a, b) => a + Number(b), 0) / v.length)}`).join("; ");
   return [
-    `trace ${traceID} ${spans[0].serviceName} env=${first("resource.deployment.environment")} ${new Date(t0).toISOString()} ${Math.round(t1 - t0)}ms spans=${spans.length}`,
+    `trace ${traceID} ${spans[0].serviceName} env=${first("resource.deployment.environment")} ${new Date(t0).toISOString()} ${Math.round(t1 - t0)}ms spans=${spans.length}${spans.partial ? ` PARTIAL: ${spans.partial}` : ""}`,
     `name=${first("langfuse.trace.name") ?? "-"} kommune=${first("municipality.short_name") ?? "-"} session=${first("langfuse.session.id") ?? first("session.id")} release=${first("langfuse.release") ?? "-"}`,
     `tags=${first("langfuse.trace.tags") ?? "-"}`,
     `scores: ${scoreText || "-"}`,
@@ -175,7 +183,7 @@ async function inspectSpan(traceID, spanName, nth = -1) {
   const hits = spans.filter(s => s.name === spanName).sort((a, b) => a.startTimeMs - b.startTimeMs);
   const s = hits.at(nth);
   if (!s) return `no span ${spanName} (found ${hits.length})`;
-  const lines = [`${s.name} #${hits.indexOf(s) + 1}/${hits.length} id=${s.id} ${Math.round(s.durationMs)}ms status=${s.status}${s.statusMessage ? ` "${s.statusMessage.slice(0, 300)}"` : ""}`];
+  const lines = [`${s.name} #${hits.indexOf(s) + 1}/${hits.length} id=${s.id} ${Math.round(s.durationMs)}ms status=${s.status}${s.statusMessage ? ` "${s.statusMessage.slice(0, 300)}"` : ""}${spans.partial ? ` (trace PARTIAL: ${spans.partial})` : ""}`];
   for (const [k, v] of Object.entries(s.attributes ?? {}).sort()) {
     const text = typeof v === "string" ? v : JSON.stringify(v);
     if (text.length <= 300) { lines.push(`  ${k} = ${text}`); continue; }
