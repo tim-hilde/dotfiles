@@ -23,7 +23,7 @@ Traces of merlin-spricht and merlin-schreibt live in Grafana Tempo behind https:
 | LLM calls | spricht `llm_request`: `gen_ai.system_instructions`, `gen_ai.input.messages`, `gen_ai.output.messages`, `gen_ai.usage.*`. schreibt `llm.synthesis` / `llm.toolRouting` / `llm.queryRewrite`: system prompt in `langfuse.observation.metadata.instructions`, `langfuse.observation.input/output`; `llm.synthesis` input is only the tool output, the history is behind `langfuse.observation.metadata.previous_response_id` |
 | Redaction | calls without recording consent (tag `consent:denied`) carry `[REDACTED - NO CONSENT]` instead of caller and prompt text |
 | Retention | 30 days. Prod traces exist from 2026-12-10 (partial that day); earlier days have no data, which is not the same as zero cases |
-| Search limits | one search covers at most 168 h. `search_tempo_traces` has no limit parameter and silently returns at most 20 traces: use the proxy search in the recipes |
+| Search limits | one search covers at most 168 h; a proxy search can time out once, so retry it |
 
 ## One call or chat: workflow
 
@@ -69,8 +69,6 @@ async function findTraces(input, kind) {
 }
 return await findTraces("<link, trace ID or session ID>", "call");
 ```
-
-Search results drop leading zeros of trace IDs; the recipe pads them to 32 characters. A proxy search can time out once; retry it.
 
 ## Recipe 2: summarize a trace
 
