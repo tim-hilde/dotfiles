@@ -194,19 +194,18 @@ figure follows the page theme (light by default, dark when opted in) with no ext
 ### Small charts without a dependency
 
 A bar chart is `<div>`s with percentage heights/widths; a sparkline or line chart is one inline
-`<svg>` `<polyline>`. Only pull in a charting library (single CDN `<script>`) when the chart is
-genuinely complex.
+`<svg>` `<polyline>`. Pull in a version-pinned charting library (CDN `<script src>`) when the chart is
+genuinely complex or the library carries the concept.
 
-### Opt-in dark mode (only when asked)
+### Opt-in dark mode
 
-The house style is light by design (`references/style.md`). Add dark mode **only when the user
-explicitly asks** — but when you do, do it right: no flash of the wrong theme on load, the choice
-persists, and the editorial feel survives (warm dark surfaces, the clay accent kept — never pure
-black with neon).
+Add dark mode when the design plan or the user calls for it — and do it right: no flash of the
+wrong theme on load and the choice persists. The tokens below belong to the warm-editorial preset
+(`references/style.md`); with another palette, override your own tokens the same way.
 
 Apply the saved theme *before first paint* to avoid a flash. Put this in `<head>`, ahead of the
-stylesheet. Note the default is `light` (the house default), so a user who never asked still gets
-light; only a stored choice flips it:
+stylesheet. The fallback here is `light`, so a reader who never toggled gets the light theme; only a
+stored choice flips it (use `'dark'` as the fallback when the design plan is dark-first):
 
 ```html
 <script>
@@ -244,7 +243,5 @@ light; this is purely opt-in.)
 
 ### Styling baseline
 
-Use the house style in `references/style.md` — paste its `:root` token block, then build with
-those variables (ivory page, white panels with `1.5px` `--g300` borders, serif headings, one clay
-accent). That file is the single source of truth for the look; don't hand-roll a palette here.
-A fully rendered page using it lives at `references/example.html` — match it.
+Build the look from the design plan in `references/style.md` and define it as CSS variables
+in the inline `<style>`. `references/example.html` shows the techniques; it is not a look to copy.

@@ -1,15 +1,55 @@
-# Visual style — the default look
+# Visual style — derive it, don't default to it
 
-Every artifact this skill produces should use this design system unless the user asks for
-something else. It's a warm, light, editorial aesthetic: ivory paper, slate ink, a single clay
-accent, serif headings over a sans body. Restraint reads as quality — resist dark mode, neon
-accents, and heavy borders. Drop this `:root` block into every page and build from it.
-A fully rendered page using this system lives at `example.html` in this folder — open it to see
-the tokens, type, semantic colors, and layout applied; match it.
+There is no house style. Every page gets a look that follows from its content. A fixed look
+repeats itself across pages, and the warm-cream-serif-clay look is itself on the list of generic
+AI designs. Follow this process, in order.
 
-## Design tokens
+## 1. Is a direction given?
 
-Paste verbatim into the inline `<style>`:
+If the brief or the user names a direction (a brand, a mood, a reference page, "dark and
+technical"), follow it exactly. Skip the rest of this process for every axis the direction covers.
+Use the warm-editorial preset at the bottom only when the user asks for it by name.
+
+## 2. Otherwise: write a design plan before any markup
+
+Derive it from the content: topic, audience, purpose. Keep it compact:
+
+- **Colours:** 4–6 named hex values, each with a role (page, surface, ink, accent, semantic good,
+  semantic bad). Name them for what they are, not for the mood.
+- **Fonts:** each with a role (display, body, mono). System stacks are fine; a CDN font is allowed
+  if it carries the concept.
+- **Layout concept:** a few sentences of prose (reading order, density, what the eye hits first)
+  plus an ASCII wireframe of the page.
+
+## 3. Check the plan against the generic AI looks
+
+Test every axis the brief left open (colour, type, layout, chrome) against this list:
+
+- (a) warm cream background (~#F4F1EA) + high-contrast serif display + terracotta/clay accent (~#D97757)
+- (b) near-black background + one neon accent
+- (c) broadsheet/newspaper editorial with hairline rules
+- (d) a grid of identical cards
+- (e) template chrome such as uppercase eyebrow labels and "01 / 02 / 03" numbering
+- (f) SaaS dashboard: cool grey-blue page + cobalt/indigo accent + bold modern grotesque display
+
+Where an open axis lands on one of these, revise that part and say what you changed and why. Do
+not spend a freedom the brief left open on a default.
+
+## 4. Open brief: show directions first
+
+If the brief is open and the user is available, first show three small, clearly different
+directions (vary layout, tone, density) in **one** HTML file and let the user pick. Build the
+real page only after the pick. Without a user to ask (for example when running as a subagent),
+pick one direction yourself and name the other two in the hand-off.
+
+## 5. Build, then verify
+
+Turn the plan into CSS variables in the inline `<style>` and build from them. Keep semantic colours
+muted and consistent (one meaning per colour). Then run the verification loop from SKILL.md.
+
+## Preset: warm editorial (only on explicit request)
+
+Use this preset only when the user explicitly asks for it (e.g. "use the editorial style"). It is a warm, light aesthetic: ivory paper, slate ink, a single clay accent, serif headings over a sans body. Paste the token block into the inline `<style>`:
 
 ```css
 :root{
@@ -39,7 +79,7 @@ Paste verbatim into the inline `<style>`:
 }
 ```
 
-## Base rules
+### Base rules
 
 ```css
 *{box-sizing:border-box}
@@ -66,16 +106,16 @@ button.primary{background:var(--clay);border-color:var(--clay);color:var(--paper
 button:hover{filter:brightness(.98)}
 ```
 
-## Principles
+### Principles
 
 - **Serif headings, sans body, mono for code.** This contrast carries the editorial feel — never set headings in the sans font.
 - **One accent.** Clay is the only color that draws the eye: links, the active item, the primary button, a key callout's left border. Don't introduce a second bright color.
 - **Semantic colors are muted, not neon.** Use `--olive` for good/success, `--rust` for error/blocker/high-severity, `--clay` for "focus here / recommended". Render status as a small dot, a pill with a `1.5px` border, or a colored left-border — not large saturated fills.
 - **Borders over shadows.** `1.5px solid var(--g300)` on white panels against the ivory page. Shadows, if any, are barely-there. Radius 12px panels, 8px rows.
 - **Whitespace is the layout.** Generous body padding (`56px 24px 120px`), a readable `max-width`, real breathing room between sections. Don't crowd.
-- **Light only.** This system is light by design. Only go dark if the user explicitly asks — and when they do, use the opt-in dark-mode recipe in `patterns.md` (FOUC-safe, warm token overrides, persisted), never a per-page palette.
+- **Light by default.** Dark only via the dark-mode recipe in `patterns.md`.
 
-## Quick semantic-color map
+### Quick semantic-color map
 
 | meaning | token |
 |---|---|
