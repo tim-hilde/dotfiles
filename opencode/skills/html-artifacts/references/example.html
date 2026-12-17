@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>House style — reference example</title>
+<title>Techniques — reference example (warm-editorial preset)</title>
 <script>
-  // apply-before-paint: no theme flash. Default is light (the house default); a saved choice wins.
+  // apply-before-paint: no theme flash. Fallback is light; a saved choice wins.
   try {
     if ((localStorage.getItem('theme') || 'light') === 'dark')
       document.documentElement.dataset.theme = 'dark';
@@ -93,9 +93,9 @@ textarea{width:100%;min-height:120px;margin-top:10px;font-family:var(--mono);fon
   <div class="top">
     <div>
       <h1>Auth approaches — side by side</h1>
-      <p class="lead">A reference page showing the house style applied to a comparison artifact.
-      Pick an approach, then <strong>Export</strong> it as markdown. This file is the canonical
-      look the <code>html-artifacts</code> skill should match.</p>
+      <p class="lead">A reference page showing the techniques of a comparison artifact, rendered in the
+      warm-editorial preset. Pick an approach, then <strong>Export</strong> it as markdown. Take the
+      mechanics, not the colours or fonts.</p>
     </div>
     <button id="theme" aria-label="Toggle theme" title="Toggle light / dark">◐</button>
   </div>

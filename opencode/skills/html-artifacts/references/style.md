@@ -37,10 +37,11 @@ not spend a freedom the brief left open on a default.
 
 ## 4. Open brief: show directions first
 
-If the brief is open and the user is available, first show three small, clearly different
-directions (vary layout, tone, density) in **one** HTML file and let the user pick. Build the
-real page only after the pick. Without a user to ask (for example when running as a subagent),
-pick one direction yourself and name the other two in the hand-off.
+If the user asked for the page directly, the brief is open and the user is available, first show
+three small, clearly different directions (vary layout, tone, density) in **one** HTML file and
+let the user pick. Build the real page only after the pick. When another skill or command
+produces the page, or nobody waits for a reply (for example when running as a subagent), pick
+one direction yourself and name the other two in the hand-off.
 
 ## 5. Build, then verify
 

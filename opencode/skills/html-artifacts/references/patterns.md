@@ -216,9 +216,9 @@ stored choice flips it (use `'dark'` as the fallback when the design plan is dar
 </script>
 ```
 
-Define dark as *token overrides* so every component re-themes automatically — keep it warm, don't
-invert to pure black, and leave the accents (`--clay` / `--olive` / `--rust`) untouched since they
-read well on warm dark too:
+Define dark as *token overrides* so every component re-themes automatically. For the warm-editorial
+preset: keep it warm, don't invert to pure black, and leave the accents (`--clay` / `--olive` /
+`--rust`) untouched since they read well on warm dark too:
 
 ```css
 :root[data-theme="dark"]{
@@ -238,8 +238,7 @@ btn.onclick = () => {
 };
 ```
 
-`references/example.html` ships this exact recipe wired up — copy it from there. (Default stays
-light; this is purely opt-in.)
+`references/example.html` ships this exact recipe wired up — copy it from there.
 
 ### Styling baseline
 
