@@ -11,7 +11,6 @@
     "opencode-mobile-notifications"
   ],
   "experimental": {
-    "subagent_depth": 2,
     "artifacts": true,
     "full_codemode": true
   },
