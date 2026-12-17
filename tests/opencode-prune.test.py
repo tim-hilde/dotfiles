@@ -24,6 +24,7 @@ CREATE TABLE project (id TEXT PRIMARY KEY, worktree TEXT NOT NULL);
 CREATE TABLE session_v2 (id TEXT PRIMARY KEY, project_id TEXT NOT NULL, parent_id TEXT, title TEXT, time_updated INTEGER NOT NULL);
 CREATE TABLE session_message (id TEXT PRIMARY KEY, session_id TEXT NOT NULL, data TEXT NOT NULL);
 CREATE TABLE session_part (id TEXT PRIMARY KEY, session_id TEXT NOT NULL, data TEXT NOT NULL);
+CREATE TABLE event (id TEXT PRIMARY KEY, aggregate_id TEXT NOT NULL, data TEXT NOT NULL);
 CREATE TABLE kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE session (id TEXT PRIMARY KEY);
 CREATE TABLE message (id TEXT PRIMARY KEY, session_id TEXT);
@@ -88,6 +89,7 @@ def make_db(path):
                 "INSERT INTO session_v2 VALUES (?, ?, ?, ?, ?)", (id, project, parent, title, noon_ms(days))
             )
             conn.execute("INSERT INTO session_message VALUES (?, ?, ?)", (f"m-{id}", id, "x" * 100))
+            conn.execute("INSERT INTO event VALUES (?, ?, ?)", (f"e-{id}", id, "x" * 100))
         conn.commit()
 
 
@@ -222,7 +224,7 @@ class OpencodePruneTest(unittest.TestCase):
         plan = mod.make_plan(self.db, cutoff_ms(30))
         self.assertEqual([r.id for r in plan.roots], ["g", "a", "b"])
         self.assertEqual((plan.total_roots, plan.children), (4, 2))
-        self.assertEqual(plan.size_after, int(1.3 * 200))
+        self.assertEqual(plan.size_after, int(1.15 * 400))
 
     def test_titles_and_projects_fallback(self):
         roots = mod.make_plan(self.db, cutoff_ms(30)).roots

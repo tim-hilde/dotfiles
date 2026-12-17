@@ -80,7 +80,9 @@ def make_plan(db: Path, cutoff_ms: int) -> Plan:
                SELECT (SELECT coalesce(sum(length(cast(data AS BLOB))), 0) FROM session_message
                        WHERE session_id IN (SELECT id FROM kept))
                     + (SELECT coalesce(sum(length(cast(data AS BLOB))), 0) FROM session_part
-                       WHERE session_id IN (SELECT id FROM kept))""",
+                       WHERE session_id IN (SELECT id FROM kept))
+                    + (SELECT coalesce(sum(length(cast(data AS BLOB))), 0) FROM event
+                       WHERE aggregate_id IN (SELECT id FROM kept))""",
             (cutoff_ms,),
         ).fetchone()[0]
         has_legacy = conn.execute(
@@ -89,8 +91,9 @@ def make_plan(db: Path, cutoff_ms: int) -> Plan:
         legacy_sessions = conn.execute("SELECT count(*) FROM session").fetchone()[0] if has_legacy else 0
         page_count = conn.execute("PRAGMA page_count").fetchone()[0]
         freelist_count = conn.execute("PRAGMA freelist_count").fetchone()[0]
+    # On the real database, pages, indexes and the small tables came to 1.12 times this payload (2026-12-17).
     return Plan(roots, total_roots, children, legacy_sessions, db.stat().st_size,
-                int(1.3 * kept_payload), freelist_count * 10 >= page_count)
+                int(1.15 * kept_payload), freelist_count * 10 >= page_count)
 
 
 def num(n: int) -> str:
