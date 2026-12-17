@@ -1,0 +1,145 @@
+# Deploy-Ketten und Abfragen
+
+Werte gemessen am 16. und 17.12.2026. Loki, Prometheus und Tempo rechnen in UTC; die Helfer geben Ortszeit (Europe/Berlin) aus, Zeitfenster bleiben Unix-Sekunden. Weicht ein Wert ab (Dauer, Log-Zeile, Label), melde das und trage ihn nach dem Release hier nach.
+
+## Gemeinsam
+
+Datasource-UIDs: `prometheus`, `loki-merlin-cluster` (Dashboard, Schreibt, Identity), `loki-spricht-prod`, `loki-spricht-staging`, `tempo`, `alertmanager`. Cluster-Label in Prometheus: `merlin-cluster`, `spricht-prod`, `spricht-staging`.
+
+Helfer für `execute` (nur lesend; `grafana_api_request` nur mit GET):
+
+```js
+const g = tools["merlin-grafana"];
+const nowS = () => Math.floor(Date.now() / 1000);
+const local = d => new Date(d).toLocaleString("de-DE", { timeZone: "Europe/Berlin", dateStyle: "short", timeStyle: "short" });
+const pq = async expr => (await g.query_prometheus({ datasourceUid: "prometheus", expr, queryType: "instant", endTime: "now" })).data ?? [];
+const loki = async (uid, path) => { const r = await g.grafana_api_request({ endpoint: `/api/datasources/proxy/uid/${uid}/loki/api/v1/${path}` }); if (r.status !== 200) throw new Error(`loki ${uid} ${r.status}`); return r.data.data.result; };
+const logs = async (uid, sel, secs, limit = 40) => {
+  const out = [];
+  for (const s of await loki(uid, `query_range?query=${encodeURIComponent(sel)}&start=${nowS() - secs}&end=${nowS()}&limit=${limit}&direction=backward`))
+    for (const [ts, line] of s.values) { let m = line; try { const j = JSON.parse(line); m = j.log ?? j.message ?? line; } catch {} out.push(`${new Date(Number(ts) / 1e6).toLocaleTimeString("de-DE", { timeZone: "Europe/Berlin" })} ${String(m).replace(/\x1b\[[0-9;]*m/g, "").slice(0, 240)}`); }
+  return out.sort();
+};
+const linesIn = async (uid, sel, range = "6h") => Number((await loki(uid, `query?query=${encodeURIComponent(`sum(count_over_time(${sel} [${range}]))`)}&time=${nowS()}`))[0]?.value?.[1] ?? 0);
+const traces = async (q, startS, endS, spss = 3) => { const r = await g.grafana_api_request({ endpoint: `/api/datasources/proxy/uid/tempo/api/search?q=${encodeURIComponent(q)}&limit=1000&spss=${spss}&start=${startS}&end=${endS}` }); if (r.status !== 200) throw new Error(`tempo ${r.status}`); return r.data.traces ?? []; };
+const alerts = async () => (await g.grafana_api_request({ endpoint: "/api/datasources/proxy/uid/alertmanager/api/v2/alerts?active=true&silenced=true&inhibited=true" })).data.map(a => `${a.labels.alertname} ${a.labels.cluster ?? "-"} ${a.status.state} seit ${local(a.startsAt)}`);
+const silences = async () => (await g.grafana_api_request({ endpoint: "/api/datasources/proxy/uid/alertmanager/api/v2/silences" })).data.filter(s => s.status.state === "active").map(s => `${s.id} bis ${local(s.endsAt)} ${s.matchers.map(m => `${m.name}=${m.value}`).join(",")}`);
+```
+
+Eine leere Antwort ist kein „0“, solange nicht feststeht, dass der Strom Daten hat: `linesIn(uid, '{namespace="<ns>"}')` daneben abfragen. Keycloak loggt wenig (17.12.: 1.672 Zeilen in 7 Tagen).
+
+**Laufende Images:** `pq('count by (cluster, namespace, container, image_spec) (kube_pod_container_info{namespace="<ns>"})')`. Im merlin-cluster steht nur der Digest im `image_spec`; den erwarteten Digest liest du aus `apps/<app>/<env>/images.yaml` auf merlin-cluster `main` (`gh api repos/Merlin-Digital-Solutions/merlin-cluster/contents/apps/<app>/<env>/images.yaml --jq .content | base64 -d`). Spricht trägt den Tag (`prod-<sha7>@sha256:…`). Neustarts: `pq('sum by (pod) (increase(kube_pod_container_status_restarts_total{namespace="<ns>"}[30m])) > 0')`.
+
+**Bot-PR in merlin-cluster** (Dashboard, Schreibt, Identity): Absender `app/merlin-cluster-deploy`, Branch `digest/<app>-<env>`, Auto-Merge nach dem Check `pruefen`. Finden: `gh pr list -R Merlin-Digital-Solutions/merlin-cluster --head digest/<app>-prod --state all --limit 1 --json number,title,state,createdAt,mergedAt,url`. Der Titel nennt den Commit (`… image from <repo> <sha7>`); ist es nicht der Merge-Commit des Releases, prüfe mit `gh api repos/Merlin-Digital-Solutions/<repo>/compare/<release_sha>...<sha7> --jq .status` (`ahead` oder `identical`: enthalten). Warten im Hintergrund: `gh event listen --resource <url> --event com.github.pull_request.state.changed.v1 --timeout <Frist>`, Frist das Doppelte der Dauer des Bot-PRs beim Repo (Dashboard 32m, Schreibt 26m, Identity 2h). Nie approven, mergen oder Labels setzen.
+
+**Prod-DB nur lesend.** Aus dem Checkout `~/code/merlin/merlin-dashboard` (dort liegt `.infisical.json`):
+
+```bash
+T="${TMPDIR%/}/opencode"; mkdir -p "$T"
+cat > "$T/prodq.sh" <<'EOF'
+printf '%s' "$DB_CA" > "$T/prod-ca.pem"
+export PGSSLROOTCERT="$T/prod-ca.pem" PGUSER="$USERNAME" PGPASSWORD="$PASSWORD" PGOPTIONS='-c default_transaction_read_only=on'
+psql "$DB_CONNECTION" -X -A -F ' | ' -f "$T/prodq.sql"
+EOF
+T="$T" infisical run --silent --env=prod --path=/merlin-overarching/readonly -- sh "$T/prodq.sh"
+```
+
+Bausteine für `prodq.sql` (keine temporären Views, der Modus verbietet sie):
+- Recht: `select has_column_privilege('spricht', 'merlin_spricht.calls', 'dialed_phone_number', 'UPDATE');`. Prüfe genau das Recht, das die Migration vergibt: `spricht` hat dort nur UPDATE, INSERT und SELECT sind `f`.
+- Spalte oder Tabelle: `select attname from pg_attribute where attrelid = 'public.spricht_configs'::regclass and attname = 'speech_rate' and not attisdropped;` und `select to_regclass('public.pbx_connections');`. Nicht `information_schema.columns`: Es zeigt nur Spalten, die `readonly` lesen darf, und meldet eine vorhandene Spalte als fehlend.
+- Größe: `select relname, reltuples::bigint, pg_size_pretty(pg_total_relation_size(oid)) from pg_class where relname in ('calls', …);`
+- Sperren: `select c.relname, l.mode, l.granted from pg_locks l join pg_class c on c.oid = l.relation where c.relname in ('calls', …) and l.mode like '%Exclusive%';`
+
+**Secrets nur nach Namen**, aus dem Checkout des Repos: `infisical secrets --env=prod --path=<pfad> -o json | jq -r '.[].secretKey'`. Werte nie ausgeben.
+
+**Tempo:** Fenster in Sekunden; Anrufe und Chats nach Release zählen und Fehler-Spans sammeln wie unten je Repo. Lesen einzelner Anrufe nach dem Skill `tempo-traces`.
+
+## merlin-dashboard
+
+Head `staging`. Ein Merge auf `main` startet `db-migrate` (nur wenn Migrationen dabei sind), `Cluster image`, `migrations-in-order` und `warm-cache`.
+
+| Schritt | Woran erkennbar | Dauer am 16.12. |
+|---|---|---|
+| `db-migrate` | `gh run list -R Merlin-Digital-Solutions/merlin-dashboard --branch main --workflow db-migrate --limit 1 --json databaseId,status,conclusion`; Log: `gh run view <id> -R … --log \| grep -E 'applying\|ERROR\|lock'`, je Migration eine Zeile `applying <datei>.sql` | 45 s für 11 Migrationen |
+| `Cluster image` | Lauf grün, öffnet den Bot-PR | 8 min |
+| Bot-PR `digest/dashboard-prod` | gemergt nach `pruefen` | 16 min |
+| Flux rollt aus | `dashboard-web` 2 und `dashboard-jobs` 4 Pods in `dashboard-prod` auf dem Digest aus `apps/dashboard/prod/images.yaml`, `kube_deployment_status_replicas_available{namespace="dashboard-prod"}` | 3 min |
+| Jobs laufen | `logs("loki-merlin-cluster", '{namespace="dashboard-prod"} \|= "run finished"', 900)` mit `"status":"succeeded"` | nächster Takt des Jobs |
+
+Gesamt 27 min vom Merge bis zu den neuen Pods. Zwischen `db-migrate` und den neuen Pods laufen die alten Pods gegen das neue Schema.
+
+Fehlerzeilen: `` '{namespace="dashboard-prod"} |~ `level\\\\?":\\\\?"(error|fatal)`' `` (16.12. vor dem Release: 1–2 je Stunde, `trpc call failed :: aborted`).
+
+Staging: Bot-PR `digest/dashboard-staging`, Namespace `dashboard-staging`.
+
+Wenn es hakt: `db-migrate` bricht an einer Sperre ab (`lock timeout`): ein Rerun führt die Migrationen auf Prod aus, also erst Tims Ja, vorher Sperren und Größe der Tabellen zeigen. `pruefen` rot: Log zeigen, Tim entscheidet. Rückweg: Revert auf `main`; eine Migration geht dabei nicht zurück (README des Repos, Rollback-Grenze).
+
+## merlin-spricht
+
+Head `staging`. Kein Flux für Agent und Brücke: Der Wächter (`merlin-deploy` in `merlin` auf `spricht-prod`) fragt GHCR alle 2 min nach neuen `prod-*`-Tags und rollt aus. Logs: `logs("loki-spricht-prod", '{namespace="merlin"} |= "waechter:"', 900)`.
+
+| Schritt | Woran erkennbar | Dauer am 16.12. |
+|---|---|---|
+| `Build image` (Tests und Build) | Lauf grün, Tag `prod-<sha7>` | 13 min |
+| Wächter rollt den Agent aus | `waechter: prod prod-<alt> -> prod-<sha7>@sha256:<12> (image.yml-Lauf <id>), config … rolle aus`, dann `waechter: prod laeuft jetzt auf prod-<sha7>` | 1 min bis zum Takt, 3,5 min Rollout |
+| Startprüfung | `{namespace="merlin"} \|= "[PREFLIGHT]"`: `alle 7 essenziellen Dienste ok`, `call-tables    ok` | mit dem neuen Pod |
+| Agent bereit | `kube_pod_container_info{cluster="spricht-prod",namespace="merlin",container="agent"}` mit `prod-<sha7>`; `kube_deployment_status_replicas_available{cluster="spricht-prod",deployment="merlin-agent"}`; der alte Worker loggt `draining worker` und hält laufende Anrufe bis 1800 s | |
+| `Build sip-bridge image` (mit Smoke-Test) | Lauf grün | 5 min |
+| Wächter rollt die Brücke aus | `waechter: prod Brücke Kandidat prod-<sha7> wartet — DaemonSet nicht eingeschwungen` (solange nicht beide Pods bereit sind), dann `waechter: prod Brücke <alt> -> prod-<sha7>@sha256:<12> (…), rolle aus`, dann `waechter: prod Brücke läuft jetzt auf prod-<sha7>` | 2 min ohne Anrufe, bis 35 min mit Anrufen |
+| Brücke übergibt | `logs("loki-spricht-prod", '{namespace="merlin-sip"} \|~ "handover result\|fip takeover\|bridge config"', 900)`: `"result": "released"`; `bridge config applied` mit `connections`; `fip takeover` nur beim Kaltstart oder Ausfall | |
+
+Abgleich Cluster gegen Repo: `./infra/merlin diff prod sip-bridge` im Checkout `~/code/merlin/merlin-spricht` (flux über mise); Exit 0 heißt keine Abweichung.
+
+Fehlerzeilen: `` '{namespace="merlin"} |~ `(?i)"level": ?"error"| ERROR `' `` in `loki-spricht-prod`.
+
+Vergleichswert und Vergleich in Tempo (Fenster `s`..`e` in Sekunden):
+
+```js
+const base = 'resource.service.name = "merlin-spricht" && resource.deployment.environment = "prod"';
+const roots = await traces(`{ ${base} && name = "agent_session" } | select(span.langfuse.release)`, s, e, 1);
+const errs = await traces(`{ ${base} && span.langfuse.observation.level = "ERROR" } | select(name, span.langfuse.observation.status_message)`, s, e, 20);
+const exc = await traces(`{ ${base} && event:name = "exception" } | select(name)`, s, e, 20);
+```
+
+Release je Anruf steht in `span.langfuse.release` (`prod-<sha7>@sha256:<12>`). 16.12., 6 h vor dem Release: 436 Anrufe, 7 mit Fehler-Spans (5× `tevis_api GET /concerns`, je 1× Timeout Azure Search und Azure OpenAI), 19 mit Exceptions (`request_transfer`, `guard.missing_final`).
+
+Erwartete Alarme:
+- `SprichtSipBrueckeOhneDashboard`, solange das Dashboard die Route der Brücke noch nicht ausliefert: Die Brücke loggt `bridge config failed` mit `reason: HTTP 404` und versucht es weiter. Löst sich nach dem Dashboard-Rollout.
+- `SprichtSipKeineAktiveBruecke` vor dem ersten `fip takeover`, `SprichtSipUebernahme` beim ersten `fip takeover` eines Kaltstarts. Löst sich nach 30 min; Stummschaltungen erst danach aufheben, sonst kommt er als neues Ereignis.
+
+Staging: `logs("loki-spricht-staging", '{namespace="merlin"} |= "waechter:"', 900)` zeigt `staging laeuft auf staging-<sha7>` und `staging Brücke läuft auf staging-<sha7>`.
+
+Wenn es hakt: Der Smoke-Test der Brücke ist wacklig (16.12.: `ast_channel_get_by_name: name must be provided`, `Not enough buffer space`): mit dem PR-Lauf am selben Commit vergleichen, Rerun im Auswahldialog. Der Agent startet nicht (`[PREFLIGHT]` mit Fehler): meist fehlt eine Spalte oder ein Recht aus dem Dashboard-Release.
+
+## merlin-schreibt
+
+Head `dev`. Zwei Wege ab `main`, beide laufen:
+- Azure App Service `merlin-api` (bestehende Kommunen) über `Merlin-API in Production`; 11.12.: 8 min. Seine Umgebung sind die App Settings in Azure, die von hier nicht lesbar sind: Ein neuer Schlüssel im Release ist ein Schritt für Tim, „not checked“.
+- Cluster: `Cluster image` (11.12.: 2 min) → Bot-PR `digest/schreibt-prod` (11.12.: 13 min) → Deployment `schreibt` (1 Pod, Container `server`) in `schreibt-prod`.
+
+`Tests` läuft auf `main` daneben und hält keinen Deploy auf (11.12. rot, beide Wege trotzdem live).
+
+Logs sind Text ohne Level. Fehlerzeilen: `'{namespace="schreibt-prod"} |~ "(?i)\\\\b(error|fehler)\\\\b"'` (17.12.: 0 in 6 h bei 4.732 Zeilen). Azure-Logs sind nicht in Loki.
+
+Tempo: `resource.service.name = "merlin-schreibt" && resource.deployment.environment = "prod"`, Wurzel `chat.userTurn` (ein Trace je Nachricht), Fehler mit `status = error`. Azure meldet sich mit `resource.merlin.plattform = "azure"` (17.12. abends: 0 in 6 h, nicht weiter geprüft).
+
+Staging: `dev` → Bot-PR `digest/schreibt-staging`, Namespace `schreibt-staging`; Azure `merlin-preview`.
+
+Erwartete Alarme und Dauer bis zum ersten Chat: noch nicht gemessen.
+
+## merlin-identity
+
+Head `staging`. Ein Merge ist ein Deploy des Realms.
+
+| Schritt | Woran erkennbar | Dauer am 11.12. |
+|---|---|---|
+| `Identity image` (baut Keycloak- und Realm-Image) | Lauf grün | 7–10 min |
+| Bot-PR `digest/identity-prod` (`apps/identity/prod/images.yaml`, Titel `identity-prod: images from merlin-identity <sha7>`) | gemergt nach `pruefen` | 12 min bis 1 h |
+| Flux rollt aus | Deployment `keycloak` (2 Pods) in `identity-prod` auf dem neuen Digest | |
+| Realm-Import | Job `keycloak-realm`: `pq('kube_job_status_succeeded{namespace="identity-prod",job_name="keycloak-realm"}')` und `kube_job_status_completion_time`; scheitert laut, wenn eine Variable fehlt | 1,5 min nach dem Bot-PR |
+
+Fehlerzeilen: `'{namespace="identity-prod"} |~ " ERROR "'`; Anmeldefehler `'{namespace="identity-prod"} |~ "(LOGIN_ERROR|REFRESH_TOKEN_ERROR)"'`. Wenig Verkehr, kleine Zahlen.
+
+Staging: Namespace `identity-staging`, `https://id-staging.hallomerlin.de`.
+
+Rückweg: den Digest-Commit in merlin-cluster zurücknehmen; nur vorschlagen.
