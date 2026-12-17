@@ -45,8 +45,10 @@ muted and consistent (one meaning per colour). Use the component kit below. Then
 ## Component kit (every page, any palette)
 
 The look changes per page; these building blocks stay. Name the plan's CSS variables by role
-(`--page`, `--surface`, `--ink`, `--muted`, `--line`, `--accent`, `--good`, `--bad`, `--code-bg`;
-derive `--muted`, `--line` and `--code-bg` from the named colours) and use them through this kit:
+(`--page`, `--surface`, `--ink`, `--muted`, `--line`, `--accent`, `--good`, `--bad`, `--code-bg`,
+and the fonts `--display`, `--body`, `--mono`; derive `--muted`, `--line` and `--code-bg` from the
+named colours) and use them through this kit. A direction named in step 1 overrides the kit
+wherever they conflict.
 
 - **Status pills and dots.** Put a small pill (thin border in the semantic colour, faint tint, a
   one- or two-word label) or a dot in front of every item that carries a state: open points,
@@ -65,12 +67,12 @@ derive `--muted`, `--line` and `--code-bg` from the named colours) and use them 
 .panel{background:var(--surface);border:1.5px solid var(--line);border-radius:12px;padding:18px}
 .pill{display:inline-flex;align-items:center;gap:6px;padding:1px 9px;border:1.5px solid currentColor;
   border-radius:999px;font-size:12px;font-weight:600;line-height:1.6;white-space:nowrap;vertical-align:middle}
-.pill.good{color:var(--good);background:color-mix(in srgb,var(--good) 10%,transparent)}
-.pill.bad{color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,transparent)}
-.pill.focus{color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
-.pill.info{color:var(--muted);background:color-mix(in srgb,var(--muted) 10%,transparent)}
+.good{color:var(--good)} .bad{color:var(--bad)} .focus{color:var(--accent)} .info{color:var(--muted)}
+.pill.good,.pill.bad,.pill.focus,.pill.info{background:color-mix(in srgb,currentColor 10%,transparent)}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:currentColor}
 .callout{border-left:4px solid var(--accent);background:var(--surface);padding:14px 18px;border-radius:0 12px 12px 0}
+.callout.good{border-left-color:var(--good);color:inherit} .callout.bad{border-left-color:var(--bad);color:inherit}
 code,pre{font-family:var(--mono);background:var(--code-bg);border-radius:6px}
 code{padding:1px 5px;font-size:.86em}
+pre{padding:12px 14px;overflow:auto;border:1.5px solid var(--line)}
 ```
