@@ -216,6 +216,16 @@
         "type": "remote",
         "url": "https://mcp.context7.com/mcp"
       },
+      "slack": {
+        "type": "remote",
+        "url": "https://mcp.slack.com/mcp",
+        "oauth": {
+          "client_id": "1601185624273.8899143856786",
+          "scope": "search:read.public search:read.private search:read.mpim search:read.im search:read.files search:read.users channels:history groups:history mpim:history im:history channels:read groups:read im:read mpim:read users:read users:read.email files:read canvases:read reactions:read pins:read emoji:read lists:read todos:read",
+          "callback_port": 3118,
+          "redirect_uri": "http://localhost:3118/callback"
+        }
+      },
       "browse": {
         "type": "local",
         "command": [
