@@ -27,6 +27,9 @@
     "wrap": "word",
     "view": "auto"
   },
+  "experimental": {
+    "session-find": true
+  },
   "terminal": {
     "title": false,
     "copy": "select"
