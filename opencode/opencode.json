@@ -1,12 +1,12 @@
 {
   "$schema": "https://opencode.ai/config.json",
   "plugins": [
-    "@cortexkit/opencode-anthropic-auth@2.24.1",
+    "@cortexkit/opencode-anthropic-auth@2.25.0",
     "@mohak34/opencode-notifier@1.4.0",
     "superpowers@git+https://github.com/obra/superpowers.git#v7.1.0",
     "opencode-update-notifier",
     "@slkiser/opencode-quota@6.4.1",
-    "@cortexkit/opencode-magic-context@0.49.146",
+    "@cortexkit/opencode-magic-context@0.49.148",
     "opencode-keepalive@git+https://github.com/tim-hilde/opencode-keepalive.git",
     "opencode-mobile-notifications"
   ],
@@ -189,20 +189,6 @@
         "url": "https://mcp.notion.com/mcp",
         "disabled": true
       },
-      "open-design": {
-        "type": "local",
-        "command": [
-          "/Applications/Open Design.app/Contents/Frameworks/Open Design Helper.app/Contents/MacOS/Open Design Helper",
-          "/Applications/Open Design.app/Contents/Resources/app/prebundled/daemon/daemon-cli.mjs",
-          "mcp"
-        ],
-        "environment": {
-          "OD_DATA_DIR": "/Users/tim/Library/Application Support/Open Design/namespaces/release-stable/data",
-          "OD_SIDECAR_IPC_PATH": "/tmp/open-design/ipc/release-stable/daemon.sock",
-          "ELECTRON_RUN_AS_NODE": "1"
-        },
-        "disabled": true
-      },
       "chrome-devtools": {
         "type": "local",
         "command": [
@@ -217,6 +203,7 @@
         "url": "https://mcp.context7.com/mcp"
       },
       "slack": {
+        "disabled": true,
         "type": "remote",
         "url": "https://mcp.slack.com/mcp",
         "oauth": {
@@ -239,6 +226,7 @@
         }
       },
       "pipedrive": {
+        "disabled": true,
         "type": "remote",
         "url": "https://mcp.pipedrive.ai/mcp"
       }
