@@ -33,16 +33,13 @@ Test every axis the brief left open (colour, type, layout, chrome) against this 
 - (e) template chrome such as uppercase eyebrow labels and "01 / 02 / 03" numbering
 - (f) SaaS dashboard: cool grey-blue page + cobalt/indigo accent + bold modern grotesque display
 
-Where an open axis lands on one of these, revise that part and note what you changed and why
-(SKILL.md "Output" says when to report it). Do not spend a freedom the brief left open on a default.
+Where an open axis lands on one of these, revise that part. Do not spend a freedom the brief left
+open on a default.
 
-## 4. Open brief: show directions first
+## 4. Pick one direction yourself
 
-Only when the user explicitly asked for a page or a design, the brief is open and the user is
-available: first show three small, clearly different directions (vary layout, tone, density) in
-**one** HTML file and let the user pick. Build the real page only after the pick. In every other
-case (you chose HTML yourself, another skill or command produces the page, or nobody waits for a
-reply), pick one direction yourself; SKILL.md "Output" says whether to name the other two.
+Never ask the user to choose a style. Consider three clearly different directions (vary layout,
+tone, density) and build the one that fits the content best.
 
 ## 5. Build, then verify
 
