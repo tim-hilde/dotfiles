@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { homedir } from "node:os";
 import { derivePaneView, paneRoots } from "../../lib/tmux-pane-view.js";
 import { reapStale, isProcessAlive } from "../../lib/tmux-status-reap.js";
-import { watchServerRunning } from "../../lib/server-running.js";
+import { watchServerRunning, SERVER_CHECK_MS } from "../../lib/server-running.js";
 
 const STATE_DIR =
   process.env.OC_TMUX_STATE_DIR || join(homedir(), ".cache", "opencode-tmux");
@@ -19,7 +19,6 @@ const STATE_DIR =
 // no server event, yet changes the pane's title and state.
 const POLL_MS = 1000;
 const MAX_TITLE_LEN = 64;
-const JOB_CHECK_MS = 5000;
 
 const windowTitle = (title) =>
   title.replace(/[\r\n\t]+/g, " ").trim().slice(0, MAX_TITLE_LEN);
@@ -53,7 +52,7 @@ export default {
     // good. While jobs are listed, re-read them so the server's list decides.
     let jobsCheckedAt = 0;
     const syncJobs = () => {
-      const recheck = Date.now() - jobsCheckedAt >= JOB_CHECK_MS;
+      const recheck = Date.now() - jobsCheckedAt >= SERVER_CHECK_MS;
       if (recheck) jobsCheckedAt = Date.now();
       for (const root of paneRoots(ctx)) {
         if (recheck && ctx.data.job.list(root).length > 0) ctx.data.job.invalidate(root);
