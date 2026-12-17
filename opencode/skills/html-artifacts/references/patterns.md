@@ -200,8 +200,7 @@ genuinely complex or the library carries the concept.
 ### Opt-in dark mode
 
 Add dark mode when the design plan or the user calls for it — and do it right: no flash of the
-wrong theme on load and the choice persists. The tokens below belong to the warm-editorial preset
-(`references/style.md`); with another palette, override your own tokens the same way.
+wrong theme on load and the choice persists.
 
 Apply the saved theme *before first paint* to avoid a flash. Put this in `<head>`, ahead of the
 stylesheet. The fallback here is `light`, so a reader who never toggled gets the light theme; only a
@@ -216,14 +215,13 @@ stored choice flips it (use `'dark'` as the fallback when the design plan is dar
 </script>
 ```
 
-Define dark as *token overrides* so every component re-themes automatically. For the warm-editorial
-preset: keep it warm, don't invert to pure black, and leave the accents (`--clay` / `--olive` /
-`--rust`) untouched since they read well on warm dark too:
+Define dark as *token overrides* of the plan's role variables so every component re-themes
+automatically. Keep the plan's character: don't invert to pure black, and keep the accents when
+they read well on the dark surfaces:
 
 ```css
 :root[data-theme="dark"]{
-  --ivory:#1A1917; --paper:#211F1C; --g100:#272521; --g200:#302D28; --g300:#3C3833;
-  --g500:#9A968C; --g700:#CFCABD; --slate:#F2EFE8; --oat:#3A332A;
+  --page:#…; --surface:#…; --ink:#…; --muted:#…; --line:#…; --code-bg:#…;
 }
 ```
 

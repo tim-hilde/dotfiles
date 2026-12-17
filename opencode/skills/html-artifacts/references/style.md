@@ -8,7 +8,6 @@ AI designs. Follow this process, in order.
 
 If the brief or the user names a direction (a brand, a mood, a reference page, "dark and
 technical"), follow it exactly. Skip the rest of this process for every axis the direction covers.
-Use the warm-editorial preset at the bottom only when the user asks for it by name.
 
 ## 2. Otherwise: write a design plan before any markup
 
@@ -41,85 +40,37 @@ open on a default.
 ## 4. Build, then verify
 
 Turn the plan into CSS variables in the inline `<style>` and build from them. Keep semantic colours
-muted and consistent (one meaning per colour). Then run the verification loop from SKILL.md.
+muted and consistent (one meaning per colour). Use the component kit below. Then run the verification loop from SKILL.md.
 
-## Preset: warm editorial (only on explicit request)
+## Component kit (every page, any palette)
 
-Use this preset only when the user explicitly asks for it (e.g. "use the editorial style"). It is a warm, light aesthetic: ivory paper, slate ink, a single clay accent, serif headings over a sans body. Paste the token block into the inline `<style>`:
+The look changes per page; these building blocks stay. Name the plan's CSS variables by role
+(`--page`, `--surface`, `--ink`, `--muted`, `--line`, `--accent`, `--good`, `--bad`, `--code-bg`;
+derive `--muted`, `--line` and `--code-bg` from the named colours) and use them through this kit:
 
-```css
-:root{
-  /* surfaces */
-  --ivory:#FAF9F5;   /* page background */
-  --paper:#FFFFFF;   /* cards / panels */
-  --g100:#F0EEE6;    /* subtle fills, code bg, alt rows */
-  --g200:#E6E3DA;
-  --g300:#D1CFC5;    /* borders */
-  --g500:#87867F;    /* muted text */
-  --g700:#3D3D3A;    /* secondary ink */
-  /* ink + accent */
-  --slate:#141413;   /* primary text */
-  --clay:#D97757;    /* the one accent — links, active state, key marks */
-  --clay-d:#B85C3E;  /* accent hover / pressed */
-  --rust:#B04A3F;    /* errors, blockers, high severity */
-  --olive:#788C5D;   /* success / positive / "good" */
-  --oat:#E3DACC;     /* warm secondary fill, highlight bg */
-  /* type */
-  --serif:ui-serif,Georgia,"Times New Roman",Times,serif;
-  --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
-  --mono:ui-monospace,"SF Mono",Menlo,Monaco,Consolas,monospace;
-  /* shape */
-  --radius-panel:12px;
-  --radius-row:8px;
-  --border:1.5px solid var(--g300);
-}
-```
-
-### Base rules
+- **Status pills and dots.** Put a small pill (thin border in the semantic colour, faint tint, a
+  one- or two-word label) or a dot in front of every item that carries a state: open points,
+  risks, decisions, verdicts, test results. Never large saturated fills.
+- **Panels.** Group related content in surface panels with a thin border. Borders over shadows;
+  shadows, if any, barely there.
+- **Callouts.** A coloured left border marks the key statement, a warning or a recommendation.
+- **Code and identifiers** in mono on a faint tinted background.
+- **Buttons** are bordered; only the primary one is filled with the accent.
+- **Semantic colours** stay muted, one meaning per colour: good, bad/blocker, focus/recommended,
+  neutral/info. Derive extra lanes (a four-lane board) from the palette, not from new hues.
+- **Whitespace is the layout.** Generous padding, a readable `max-width` (about 920px, 1100–1200px
+  for multi-column boards), real room between sections.
 
 ```css
-*{box-sizing:border-box}
-body{
-  margin:0; padding:56px 24px 120px;
-  background:var(--ivory); color:var(--slate);
-  font-family:var(--sans); font-size:15px; line-height:1.6;
-  -webkit-font-smoothing:antialiased;
-}
-.wrap{max-width:920px;margin:0 auto}        /* 1100–1200px for multi-column boards */
-h1{font-family:var(--serif);font-weight:500;font-size:36px;letter-spacing:-.01em;line-height:1.2;margin:0 0 18px}
-h2{font-family:var(--serif);font-weight:500;font-size:24px;letter-spacing:-.01em;margin:28px 0 6px}
-h3{font-family:var(--serif);font-weight:500;font-size:18px;margin:20px 0 4px}
-a{color:var(--clay);text-decoration:none}
-a:hover{color:var(--clay-d);text-decoration:underline}
-code,pre{font-family:var(--mono);background:var(--g100);border-radius:6px}
+.panel{background:var(--surface);border:1.5px solid var(--line);border-radius:12px;padding:18px}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:1px 9px;border:1.5px solid currentColor;
+  border-radius:999px;font-size:12px;font-weight:600;line-height:1.6;white-space:nowrap;vertical-align:middle}
+.pill.good{color:var(--good);background:color-mix(in srgb,var(--good) 10%,transparent)}
+.pill.bad{color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,transparent)}
+.pill.focus{color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.pill.info{color:var(--muted);background:color-mix(in srgb,var(--muted) 10%,transparent)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:currentColor}
+.callout{border-left:4px solid var(--accent);background:var(--surface);padding:14px 18px;border-radius:0 12px 12px 0}
+code,pre{font-family:var(--mono);background:var(--code-bg);border-radius:6px}
 code{padding:1px 5px;font-size:.86em}
-pre{padding:12px 14px;overflow:auto;border:var(--border)}
-.panel,.card{background:var(--paper);border:var(--border);border-radius:var(--radius-panel);padding:18px}
-.muted{color:var(--g500)}
-button{font:inherit;cursor:pointer;border:var(--border);background:var(--paper);color:var(--slate);
-  border-radius:9px;padding:8px 14px}
-button.primary{background:var(--clay);border-color:var(--clay);color:var(--paper);font-weight:600}
-button:hover{filter:brightness(.98)}
 ```
-
-### Principles
-
-- **Serif headings, sans body, mono for code.** This contrast carries the editorial feel — never set headings in the sans font.
-- **One accent.** Clay is the only color that draws the eye: links, the active item, the primary button, a key callout's left border. Don't introduce a second bright color.
-- **Semantic colors are muted, not neon.** Use `--olive` for good/success, `--rust` for error/blocker/high-severity, `--clay` for "focus here / recommended". Render status as a small dot, a pill with a `1.5px` border, or a colored left-border — not large saturated fills.
-- **Borders over shadows.** `1.5px solid var(--g300)` on white panels against the ivory page. Shadows, if any, are barely-there. Radius 12px panels, 8px rows.
-- **Whitespace is the layout.** Generous body padding (`56px 24px 120px`), a readable `max-width`, real breathing room between sections. Don't crowd.
-- **Light by default.** Dark only via the dark-mode recipe in `patterns.md`.
-
-### Quick semantic-color map
-
-| meaning | token |
-|---|---|
-| good / success / positive / "kept" | `--olive` |
-| error / blocker / high severity / "cut" | `--rust` |
-| focus / recommended / active / link | `--clay` |
-| neutral / info / muted | `--g500` |
-| warm highlight / selected-row bg | `--oat` or `--g100` |
-
-When a page needs more than these (e.g. a four-lane board), derive lanes from the palette
-(clay, olive, a muted gray, rust) rather than reaching for new hues.
