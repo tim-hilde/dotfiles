@@ -188,8 +188,8 @@ For an *interactive* diagram (clickable nodes, an animated request path), keep e
 addressable `<g id>` / `class` group and flip CSS classes from a small JS state machine instead of
 restyling inline. Animate edges by transitioning `stroke-dashoffset` (or a `<polyline>` `<animate>`)
 so a path appears to "flow". Crucially, set all SVG color through CSS classes that read the token
-variables — `.node{fill:var(--paper);stroke:var(--g300)} .node.hot{stroke:var(--clay)}` — so the
-figure follows the page theme (light by default, dark when opted in) with no extra work.
+variables of your design plan — `.node{fill:var(--surface);stroke:var(--line)} .node.hot{stroke:var(--accent)}` —
+so the figure follows the page theme (including a dark toggle) with no extra work.
 
 ### Small charts without a dependency
 

@@ -33,11 +33,20 @@ These are non-negotiable — they're what makes the artifact actually useful:
 3. **Editors and boards ALWAYS end with an export.** If the page lets the user *do* something — reorder tickets, flip flags, tune a prompt — it must have a button that turns the current UI state back into text (markdown, JSON, or a diff) they can copy and paste back to you or commit. The whole point is keeping the human in the loop while tightening it. A board with no export is a dead end.
 4. **Readable on its own.** It will be opened cold, days later, by someone who lost the chat context. Give it a title, brief framing, and enough labels that it stands alone. Write it in the user's language and address the reader the way the user addresses you (German: "du" unless the user writes "Sie").
 5. **Derive the look from the content, not from a house style.** There is no fixed palette. Follow the process in `references/style.md`: follow a direction the brief names exactly; otherwise write a design plan (colours, fonts, layout wireframe) from topic, audience and purpose, and check it against the list of generic AI looks **before writing any markup**. Dark mode is a design choice like any other; if the page offers a toggle, use the recipe in `patterns.md` (FOUC-safe, token overrides, persisted).
-6. **Verify before hand-off.** Open the file in a real browser with `playwright-cli` (it opens `file://` directly; `tools.browse` blocks `file:` URLs). Take screenshots at 1440 px and 375 px width. Run a deterministic DOM check: text overflowing its box (`getBoundingClientRect` against the parent), overlapping text boxes, elements outside an SVG `viewBox`, console errors. Look at the screenshots, fix what is wrong, repeat. At most 3 cycles; report what each cycle found.
+6. **Verify before hand-off.** Open the file with `playwright-cli` (`tools.browse` blocks `file:` URLs, and `playwright-cli` needs the env var below). Use your own session name, the default session is shared by every agent on this machine:
+   ```bash
+   s=$OPENCODE_SESSION_ID
+   PLAYWRIGHT_MCP_ALLOW_UNRESTRICTED_FILE_ACCESS=true playwright-cli -s=$s open 'file:///abs/path/page.html'
+   playwright-cli -s=$s resize 1440 900 && playwright-cli -s=$s screenshot --filename=/tmp/page-1440.png
+   playwright-cli -s=$s resize 375 812 && playwright-cli -s=$s screenshot --filename=/tmp/page-375.png
+   playwright-cli -s=$s console error
+   playwright-cli -s=$s close
+   ```
+   Run a deterministic DOM check with `playwright-cli -s=$s eval`: text overflowing its box (`getBoundingClientRect` against the parent), overlapping text boxes, elements outside an SVG `viewBox`. Look at the screenshots, fix what is wrong, repeat. At most 3 cycles.
 
 ## Output
 
-Save the file with a descriptive name (e.g. `auth-approaches-comparison.html`, `incident-2026-05-timeline.html`) and present it to the user. Lead with one or two sentences on what it is and how to use it (e.g. "arrow keys to navigate", "drag tickets, then hit Export"). Don't dump the full source into the chat as a wall of code — the file is the deliverable.
+Save the file with a descriptive name (e.g. `auth-approaches-comparison.html`, `incident-2026-05-timeline.html`) and present it to the user. Lead with one or two sentences on what it is and how to use it (e.g. "arrow keys to navigate", "drag tickets, then hit Export"). Don't dump the full source into the chat as a wall of code — the file is the deliverable. When the user asked for the page directly, also say what the design check revised, which directions you did not pick, and what each verification cycle found. When another skill or command produces the page, its hand-off format wins: mention only problems the check found and could not fix.
 
 ## Pattern catalog
 
