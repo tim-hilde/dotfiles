@@ -12,7 +12,9 @@ Use the warm-editorial preset at the bottom only when the user asks for it by na
 
 ## 2. Otherwise: write a design plan before any markup
 
-Derive it from the content: topic, audience, purpose. Keep it compact:
+Pick the page's look yourself; offer style options only when the user asks for them. Consider
+three clearly different directions (vary layout, tone, density), then plan the one that fits the
+content best — topic, audience, purpose. Keep the plan compact:
 
 - **Colours:** 4–6 named hex values, each with a role (page, surface, ink, accent, semantic good,
   semantic bad). Name them for what they are, not for the mood.
@@ -36,12 +38,7 @@ Test every axis the brief left open (colour, type, layout, chrome) against this 
 Where an open axis lands on one of these, revise that part. Do not spend a freedom the brief left
 open on a default.
 
-## 4. Pick one direction yourself
-
-Never ask the user to choose a style. Consider three clearly different directions (vary layout,
-tone, density) and build the one that fits the content best.
-
-## 5. Build, then verify
+## 4. Build, then verify
 
 Turn the plan into CSS variables in the inline `<style>` and build from them. Keep semantic colours
 muted and consistent (one meaning per colour). Then run the verification loop from SKILL.md.

@@ -46,12 +46,12 @@ These are non-negotiable — they're what makes the artifact actually useful:
 
 ## Output
 
-Save the file with a descriptive name (e.g. `auth-approaches-comparison.html`, `incident-2026-05-timeline.html`) and present it to the user. Lead with one or two sentences on what it is and how to use it (e.g. "arrow keys to navigate", "drag tickets, then hit Export"). Don't dump the full source into the chat as a wall of code — the file is the deliverable. Mention only problems the verification found and could not fix; leave design notes out.
+Save the file with a descriptive name (e.g. `auth-approaches-comparison.html`, `incident-2026-05-timeline.html`) and present it to the user. Lead with one or two sentences on what it is and how to use it (e.g. "arrow keys to navigate", "drag tickets, then hit Export"). Don't dump the full source into the chat as a wall of code — the file is the deliverable. Mention only problems the verification found and could not fix; leave design notes out. When another skill or command produces the page, its hand-off format wins.
 
 ## Pattern catalog
 
 The article this skill is based on documents nine families of work, each with concrete techniques (annotated-diff layout, arrow-key deck JS, collapsible explainers, drag-and-drop boards with markdown export, inline-SVG flowcharts, and more). **Before building, read `references/patterns.md`** and find the pattern closest to the request — it tells you the layout, the interaction, and the export format that work for that kind of artifact, so you don't reinvent them each time.
 
-For the look, `references/style.md` holds the design process (direction from the brief or a design plan, tell-list check, picking one direction) — it is authoritative for *how a page is designed*, while this skill and `patterns.md` govern *what format and structure* to use. If the `frontend-design` skill is available, it can supplement for one-off aesthetic decisions.
+For the look, `references/style.md` holds the design process (direction from the brief or a design plan, tell-list check) — it is authoritative for *how a page is designed*, while this skill and `patterns.md` govern *what format and structure* to use. If the `frontend-design` skill is available, it can supplement for one-off aesthetic decisions.
 
 `references/example.html` is a reference for *techniques*, not a look to copy: comparison panels, semantic pills, a `<div>` bar chart, a token-themed interactive SVG, collapsible detail, copy-export with textarea fallback, and a dark toggle. It happens to use the warm-editorial preset; take the mechanics, not the colours or fonts.
