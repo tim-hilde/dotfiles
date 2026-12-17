@@ -237,6 +237,10 @@
         "environment": {
           "OPENCODE_BROWSER_RUNTIME": "auto-update"
         }
+      },
+      "pipedrive": {
+        "type": "remote",
+        "url": "https://mcp.pipedrive.ai/mcp"
       }
     }
   },
