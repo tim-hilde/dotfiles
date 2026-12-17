@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import argparse
 import json
+import os
 import re
 import shutil
 import sqlite3
@@ -203,12 +204,15 @@ def clear_legacy(db: Path) -> bool:
     return True
 
 
-def needed_bytes(db: Path) -> int:
+def used_bytes(db: Path) -> int:
     with closing(sqlite3.connect(f"file:{db}?mode=ro", uri=True)) as conn:
         used_pages = (conn.execute("PRAGMA page_count").fetchone()[0]
                       - conn.execute("PRAGMA freelist_count").fetchone()[0])
-        size = used_pages * conn.execute("PRAGMA page_size").fetchone()[0]
-    return int(size * 1.1) + 500_000_000
+        return used_pages * conn.execute("PRAGMA page_size").fetchone()[0]
+
+
+def memory_bytes() -> int:
+    return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
 
 
 def compact(db: Path) -> int:
@@ -289,9 +293,17 @@ def main(argv: list[str]) -> int:
         if plan.legacy_sessions:
             print("Leere Altdaten aus OpenCode 1 …", end=" ", flush=True)
             print("fertig" if clear_legacy(DB_PATH) else "übersprungen, die Umstellung ist nicht abgeschlossen")
-        needed, free = needed_bytes(DB_PATH), free_bytes(DB_PATH)
+        size = used_bytes(DB_PATH)
+        needed, free = int(size * 1.1) + 500_000_000, free_bytes(DB_PATH)
         if free < needed:
             print(f"Verkleinern übersprungen: zu wenig Platz, nötig {gb(needed)}, frei {gb(free)}.")
+            return 1
+        # VACUUM builds the whole new file in RAM (temp_store = MEMORY); beyond half of it macOS swaps
+        # onto the same nearly full disk.
+        memory = memory_bytes()
+        if size > memory // 2:
+            print(f"Verkleinern übersprungen: zu wenig Arbeitsspeicher, nötig {gb(size)}, vorhanden {gb(memory)} "
+                  "(höchstens die Hälfte wird genutzt).")
             return 1
         result = compact(DB_PATH)
     except sqlite3.OperationalError as error:

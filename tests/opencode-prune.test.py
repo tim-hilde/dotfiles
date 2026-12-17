@@ -205,6 +205,7 @@ class OpencodePruneTest(unittest.TestCase):
         self.addCleanup(env.stop)
         self.patch(mod, "DB_PATH", self.db)
         self.patch(mod, "free_bytes", lambda path: 10**12)
+        self.patch(mod, "memory_bytes", lambda: 10**12)
 
     def patch(self, obj, name, value):
         patcher = mock.patch.object(obj, name, value)
@@ -371,6 +372,14 @@ class OpencodePruneTest(unittest.TestCase):
         self.assertIn('Verkleinern übersprungen: „neu" arbeitet gerade. Später einfach nochmal aufrufen.\n', out)
         self.assertNotIn("Verkleinere", out)
         self.assertEqual(count(self.db, "session"), 2)
+    def test_too_little_memory_skips_shrink(self):
+        self.seed_for_shrink()
+        self.patch(mod, "memory_bytes", lambda: 1000)
+        code, out = run_main()
+        self.assertEqual(code, 1)
+        self.assertRegex(out, r"Verkleinern übersprungen: zu wenig Arbeitsspeicher, nötig \d+,\d GB, "
+                              r"vorhanden 0,0 GB \(höchstens die Hälfte wird genutzt\)\.\n")
+        self.assertNotIn("Verkleinere", out)
 
 if __name__ == "__main__":
     unittest.main()
