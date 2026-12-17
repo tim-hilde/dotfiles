@@ -2,20 +2,33 @@
 //
 // Mirrors the TUI's own session-tab badge: a session counts with its whole
 // family (root plus subagents); a pending permission or form means "waiting",
-// a running member means "working". So does a member's running shell: an idle
-// agent with a background command is resumed once that command finishes.
+// a running member means "working". So does a member's background Code Mode
+// script or non-persistent shell, as in the desktop app: an idle agent is
+// resumed once that work finishes, while a persistent shell (a dev server)
+// outlives the task.
 import { basename } from "node:path";
+
+const shownSessionID = (ui) => {
+  const route = ui.router.current();
+  return route?.type === "session" ? route.sessionID : undefined;
+};
+
+export function paneRoots({ data, ui }) {
+  const tabIDs = ui.tabs.enabled() ? ui.tabs.list().map((tab) => tab.sessionID) : [];
+  return [
+    ...new Set([shownSessionID(ui), ...tabIDs].filter(Boolean).map((id) => data.session.root(id))),
+  ];
+}
+
+const keepsWorking = (job) => job.kind === "codemode" || (job.kind === "shell" && !job.persistent);
 
 export function derivePaneView(
   { data, ui, location },
   isRunning = (id) => data.session.status(id) === "running",
 ) {
-  const route = ui.router.current();
-  const shownID = route?.type === "session" ? route.sessionID : undefined;
-  const tabIDs = ui.tabs.enabled() ? ui.tabs.list().map((tab) => tab.sessionID) : [];
-
-  const roots = new Set([shownID, ...tabIDs].filter(Boolean).map((id) => data.session.root(id)));
-  const members = [...roots].flatMap((root) => {
+  const shownID = shownSessionID(ui);
+  const roots = paneRoots({ data, ui });
+  const members = roots.flatMap((root) => {
     const family = data.session.family(root);
     return family.length ? family : [root];
   });
@@ -23,16 +36,9 @@ export function derivePaneView(
   const pending = (id) =>
     (data.session.permission.list(id)?.length ?? 0) > 0 ||
     (data.session.form.list(id)?.length ?? 0) > 0;
-  const hasRunningShell = (root) =>
-    data.shell
-      .list(data.session.get(root)?.location)
-      .some(
-        (shell) => shell.status === "running" && members.includes(shell.metadata.sessionID),
-      );
   const state = members.some(pending)
     ? "waiting"
-    : members.some(isRunning) ||
-        [...roots].some(hasRunningShell)
+    : members.some(isRunning) || roots.some((root) => data.job.list(root).some(keepsWorking))
       ? "working"
       : "done";
 

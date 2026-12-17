@@ -1,28 +1,21 @@
 // Run: node --test lib/tmux-pane-view.test.js
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { derivePaneView } from "./tmux-pane-view.js";
+import { derivePaneView, paneRoots } from "./tmux-pane-view.js";
 
 // Mirrors the slice of the V2 TUI plugin context the view reads. `sessions`
 // maps id → { parentID?, title?, location?, running?, permissions?, forms? };
-// `shells` lists { sessionID, status?, directory? } (directory defaults to the
-// TUI's). `isRunning`, when given, replaces the view's own running check.
+// `jobs` lists the running background jobs { kind, sessionID, persistent? }.
+// `isRunning`, when given, replaces the view's own running check.
 const DEFAULT_DIRECTORY = "/Users/tim/dotfiles";
 
-function view({
-  route = { type: "home" },
-  sessions = {},
-  tabs,
-  familyIndex = true,
-  shells = [],
-  isRunning,
-} = {}) {
+function context({ route = { type: "home" }, sessions = {}, tabs, familyIndex = true, jobs = [] } = {}) {
   const rootOf = (id) => {
     let current = id;
     while (sessions[current]?.parentID) current = sessions[current].parentID;
     return current;
   };
-  return derivePaneView({
+  return {
     location: undefined,
     ui: {
       router: { current: () => route },
@@ -33,19 +26,11 @@ function view({
     },
     data: {
       location: { default: () => ({ directory: DEFAULT_DIRECTORY }) },
-      shell: {
-        list: (location) =>
-          shells
-            .filter(
-              (shell) =>
-                (shell.directory ?? DEFAULT_DIRECTORY) ===
-                (location?.directory ?? DEFAULT_DIRECTORY),
-            )
-            .map((shell, index) => ({
-              id: `sh_${index}`,
-              status: shell.status ?? "running",
-              metadata: { sessionID: shell.sessionID },
-            })),
+      job: {
+        list: (root) =>
+          jobs
+            .filter((job) => rootOf(job.sessionID) === root)
+            .map((job, index) => ({ id: `job_${index}`, status: "running", ...job })),
       },
       session: {
         get: (id) => (sessions[id] ? { id, ...sessions[id] } : undefined),
@@ -57,8 +42,10 @@ function view({
         form: { list: (id) => sessions[id]?.forms },
       },
     },
-  }, isRunning);
+  };
 }
+
+const view = ({ isRunning, ...state } = {}) => derivePaneView(context(state), isRunning);
 
 const at = (sessionID) => ({ type: "session", sessionID });
 
@@ -117,41 +104,53 @@ test("without a family index the root session itself still counts", () => {
   assert.equal(view({ route: at("a"), sessions, familyIndex: false }).state, "working");
 });
 
-test("a running background shell keeps an idle session working", () => {
-  const sessions = { a: {} };
-  const shells = [{ sessionID: "a" }];
-  assert.equal(view({ route: at("a"), sessions, shells }).state, "working");
+test("a background Code Mode script keeps an idle session working", () => {
+  const jobs = [{ kind: "codemode", sessionID: "a" }];
+  assert.equal(view({ route: at("a"), sessions: { a: {} }, jobs }).state, "working");
 });
 
-test("a subagent's running shell keeps the family working", () => {
+test("a background shell keeps an idle session working", () => {
+  const jobs = [{ kind: "shell", sessionID: "a" }];
+  assert.equal(view({ route: at("a"), sessions: { a: {} }, jobs }).state, "working");
+});
+
+test("a subagent's background script keeps the family working", () => {
   const sessions = { a: {}, b: { parentID: "a" } };
-  const shells = [{ sessionID: "b" }];
-  assert.equal(view({ route: at("a"), sessions, shells }).state, "working");
+  const jobs = [{ kind: "codemode", sessionID: "b" }];
+  assert.equal(view({ route: at("a"), sessions, jobs }).state, "working");
 });
 
-test("a finished shell leaves the session done", () => {
-  const sessions = { a: {} };
-  const shells = [{ sessionID: "a", status: "exited" }];
-  assert.equal(view({ route: at("a"), sessions, shells }).state, "done");
+test("a persistent shell such as a dev server does not count", () => {
+  const jobs = [{ kind: "shell", sessionID: "a", persistent: true }];
+  assert.equal(view({ route: at("a"), sessions: { a: {} }, jobs }).state, "done");
 });
 
-test("another session's shell in the same directory does not count", () => {
-  const sessions = { a: {}, x: {} };
-  const shells = [{ sessionID: "x" }];
-  assert.equal(view({ route: at("a"), sessions, shells }).state, "done");
+test("image and video jobs do not count", () => {
+  const jobs = [{ kind: "image", sessionID: "a" }, { kind: "video", sessionID: "a" }];
+  assert.equal(view({ route: at("a"), sessions: { a: {} }, jobs }).state, "done");
 });
 
-test("a pending permission wins over a running shell", () => {
+test("another session's background script does not count", () => {
+  const jobs = [{ kind: "codemode", sessionID: "x" }];
+  assert.equal(view({ route: at("a"), sessions: { a: {}, x: {} }, jobs }).state, "done");
+});
+
+test("a pending permission wins over a background script", () => {
   const sessions = { a: { permissions: [{ id: "per_1" }] } };
-  const shells = [{ sessionID: "a" }];
-  assert.equal(view({ route: at("a"), sessions, shells }).state, "waiting");
+  const jobs = [{ kind: "codemode", sessionID: "a" }];
+  assert.equal(view({ route: at("a"), sessions, jobs }).state, "waiting");
 });
 
-test("a tab's shell is found in that session's own directory", () => {
-  const directory = "/Users/tim/code/ris-mvp";
-  const sessions = { a: {}, c: { location: { directory } } };
-  const shells = [{ sessionID: "c", directory }];
-  assert.equal(view({ route: at("a"), sessions, tabs: ["a", "c"], shells }).state, "working");
+test("a tab's background script makes the pane working", () => {
+  const sessions = { a: {}, c: {} };
+  const jobs = [{ kind: "codemode", sessionID: "c" }];
+  assert.equal(view({ route: at("a"), sessions, tabs: ["a", "c"], jobs }).state, "working");
+});
+
+test("pane roots are the shown session's root and each tab's root, once", () => {
+  const sessions = { a: {}, b: { parentID: "a" }, c: {} };
+  assert.deepEqual(paneRoots(context({ route: at("b"), sessions, tabs: ["a", "b", "c"] })), ["a", "c"]);
+  assert.deepEqual(paneRoots(context()), []);
 });
 
 test("a member the server no longer runs is done", () => {
