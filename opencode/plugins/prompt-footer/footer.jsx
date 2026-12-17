@@ -60,30 +60,33 @@ function PromptFooter(props) {
   });
 
   const usage = createMemo(() => {
-    if (!props.sessionID) return [];
+    if (!props.sessionID) return { core: [], extras: [] };
     const session = data.session.get(props.sessionID);
-    if (!session) return [];
+    if (!session) return { core: [], extras: [] };
     const context = contextUsage(
       data.session.message.list(props.sessionID),
       data.location.model.list(session.location),
       session.revert?.messageID,
     );
     const cost = data.session.cost(props.sessionID);
-    return [context ? usageLabel(context) : undefined, cost > 0 ? currency.format(cost) : undefined].filter(Boolean);
+    return {
+      core: [context ? usageLabel(context) : undefined, cost > 0 ? currency.format(cost) : undefined].filter(Boolean),
+      extras: context?.cacheHit === undefined ? [] : [`${context.cacheHit}% cache`],
+    };
   });
 
   const goal = createGoal(ctx, () => props.sessionID);
   const active = () => Boolean(scripts() || subagents() || shells());
   const layout = createMemo(() =>
-    footerLayout({ width: dimensions().width, usage: usage(), commands: shortcut("command.palette.show") }),
+    footerLayout({ width: dimensions().width, ...usage(), commands: shortcut("command.palette.show") }),
   );
 
   return (
     <Switch>
       <Match when={props.mode === "normal"}>
         <Switch>
-          <Match when={active() || goal() || usage().length > 0}>
-            <box flexDirection="row" minWidth={0} flexShrink={props.showDetails && layout().usage ? 0 : 1}>
+          <Match when={active() || goal() || usage().core.length > 0}>
+            <box flexDirection="row" minWidth={0} flexShrink={props.showDetails && layout().usage.length > 0 ? 0 : 1}>
               <Show when={active()}>
                 <box
                   flexShrink={0}
@@ -105,10 +108,10 @@ function PromptFooter(props) {
                 </text>
               </Show>
               <GoalStatus ctx={ctx} goal={goal} />
-              <Show when={props.showDetails && layout().usage && usage().length > 0}>
+              <Show when={props.showDetails && layout().usage.length > 0}>
                 <text wrapMode="none" flexShrink={0} fg={theme.text.muted}>
                   {active() || goal() ? " · " : ""}
-                  {usage().join(" · ")}
+                  {layout().usage.join(" · ")}
                 </text>
               </Show>
             </box>

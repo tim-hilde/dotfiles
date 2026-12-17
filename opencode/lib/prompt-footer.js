@@ -1,6 +1,6 @@
 // Port of OpenCode 2's built-in prompt footer (opencode.prompt.footer) logic,
-// including its 2.5.1 job and goal rules, extended with how long scripts,
-// subagents and shells have been running.
+// including its 2.5.1 job and goal rules and its 2.6.1 cache hit rate, extended
+// with how long scripts, subagents and shells have been running.
 
 export function formatDuration(ms) {
   const seconds = Math.floor(ms / 1000);
@@ -38,7 +38,17 @@ export function contextUsage(messages, models, revertID) {
   const tokens = input + output + reasoning + cache.read + cache.write;
   if (tokens <= 0) return undefined;
   const model = models?.find((m) => m.providerID === message.model.providerID && m.id === message.model.id);
-  return { tokens, percent: model?.limit.context ? Math.round((tokens / model.limit.context) * 100) : undefined };
+  return {
+    tokens,
+    percent: model?.limit.context ? Math.round((tokens / model.limit.context) * 100) : undefined,
+    cacheHit: cache.read > 0 ? cacheHitPercent(input, cache) : undefined,
+  };
+}
+
+// Keeps one decimal between 99 and 100 percent, so a near-full hit stays distinct from 100%.
+function cacheHitPercent(input, cache) {
+  const percent = (cache.read / (input + cache.read + cache.write)) * 100;
+  return percent >= 99 && percent < 100 ? Math.floor(percent * 10) / 10 : Math.round(percent);
 }
 
 function formatTokens(tokens) {
@@ -52,14 +62,17 @@ export function usageLabel({ tokens, percent }) {
   return percent === undefined ? label : `${label} (${percent}%)`;
 }
 
-export function footerLayout({ width, usage, commands }) {
-  if (usage.length === 0) return { usage: false, shortcuts: width >= 44 };
+// As space runs out, extras (the cache hit rate) give way to the shortcuts, and the shortcuts to the core usage.
+export function footerLayout({ width, core, extras, commands }) {
+  if (core.length === 0) return { usage: [], shortcuts: width >= 44 };
   const available = Math.max(0, width - 8);
   const room = available - Math.min(28, Math.floor(available / 2));
-  const usageText = usage.join(" · ");
-  const shortcuts = commands ? `${commands} commands` : "";
-  if (shortcuts && `${usageText} · ${shortcuts}`.length <= room) return { usage: true, shortcuts: true };
-  return { usage: usageText.length <= room, shortcuts: false };
+  const candidates = [[...core, ...extras], core];
+  if (commands) {
+    const usage = candidates.find((items) => `${items.join(" · ")} · ${commands} commands`.length <= room);
+    if (usage) return { usage, shortcuts: true };
+  }
+  return { usage: candidates.find((items) => items.join(" · ").length <= room) ?? [], shortcuts: false };
 }
 
 // A subagent job runs in the direct child of the session that started it.

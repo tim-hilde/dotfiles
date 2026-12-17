@@ -54,7 +54,7 @@ test("context usage sums the tokens of the last assistant message", () => {
     user("u1"),
     { id: "a2", type: "assistant", model: models[0], tokens: { input: 40_000, output: 2_000, reasoning: 1_000, cache: { read: 3_000, write: 200 } } },
   ];
-  assert.deepEqual(contextUsage(messages, models), { tokens: 46_200, percent: 23 });
+  assert.deepEqual(contextUsage(messages, models), { tokens: 46_200, percent: 23, cacheHit: 7 });
 });
 
 test("context usage ignores messages before the last completed compaction", () => {
@@ -70,7 +70,25 @@ test("context usage stops at the revert point", () => {
 
 test("context usage has no percent for an unknown model", () => {
   const messages = [assistant("a1", 1000, { providerID: "other", id: "x" })];
-  assert.deepEqual(contextUsage(messages, models), { tokens: 1000, percent: undefined });
+  assert.deepEqual(contextUsage(messages, models), { tokens: 1000, percent: undefined, cacheHit: undefined });
+});
+
+const cached = (input, read, write) => ({
+  id: "a1",
+  type: "assistant",
+  model: models[0],
+  tokens: { input, output: 100, reasoning: 0, cache: { read, write } },
+});
+
+test("cache hit rate keeps one decimal between 99 and 100 percent", () => {
+  assert.equal(contextUsage([cached(2, 124_375, 922)], models).cacheHit, 99.2);
+  assert.equal(contextUsage([cached(2, 121_102, 3_273)], models).cacheHit, 97);
+  assert.equal(contextUsage([cached(0, 5_000, 0)], models).cacheHit, 100);
+});
+
+test("cache hit rate is absent when the last message read nothing from the cache", () => {
+  const messages = [cached(2, 50_000, 100), user("u1"), cached(2, 0, 88_088)];
+  assert.equal(contextUsage(messages, models).cacheHit, undefined);
 });
 
 test("context usage is absent without tokens", () => {
@@ -84,15 +102,26 @@ test("usage label abbreviates tokens and appends the percent", () => {
 });
 
 test("layout shows only shortcuts when there is no usage and room for them", () => {
-  assert.deepEqual(footerLayout({ width: 44, usage: [], commands: "ctrl+p" }), { usage: false, shortcuts: true });
-  assert.deepEqual(footerLayout({ width: 43, usage: [], commands: "ctrl+p" }), { usage: false, shortcuts: false });
+  assert.deepEqual(footerLayout({ width: 44, core: [], extras: [], commands: "ctrl+p" }), { usage: [], shortcuts: true });
+  assert.deepEqual(footerLayout({ width: 43, core: [], extras: [], commands: "ctrl+p" }), { usage: [], shortcuts: false });
 });
 
 test("layout drops shortcuts before usage as the terminal narrows", () => {
-  const usage = ["46.2K (23%)", "$0.12"];
-  assert.deepEqual(footerLayout({ width: 80, usage, commands: "ctrl+p" }), { usage: true, shortcuts: true });
-  assert.deepEqual(footerLayout({ width: 60, usage, commands: "ctrl+p" }), { usage: true, shortcuts: false });
-  assert.deepEqual(footerLayout({ width: 20, usage, commands: "ctrl+p" }), { usage: false, shortcuts: false });
+  const core = ["46.2K (23%)", "$0.12"];
+  const layout = (width) => footerLayout({ width, core, extras: [], commands: "ctrl+p" });
+  assert.deepEqual(layout(80), { usage: core, shortcuts: true });
+  assert.deepEqual(layout(60), { usage: core, shortcuts: false });
+  assert.deepEqual(layout(20), { usage: [], shortcuts: false });
+});
+
+test("layout drops the cache rate first, keeping shortcuts while they fit", () => {
+  const core = ["125.5K (29%)"];
+  const all = [...core, "99.2% cache"];
+  const layout = (width) => footerLayout({ width, core, extras: ["99.2% cache"], commands: "ctrl+p" });
+  assert.deepEqual(layout(80), { usage: all, shortcuts: true });
+  assert.deepEqual(layout(79), { usage: core, shortcuts: true });
+  assert.deepEqual(layout(59), { usage: all, shortcuts: false });
+  assert.deepEqual(layout(40), { usage: core, shortcuts: false });
 });
 
 const parentsOf = (parents) => (id) => parents[id];
