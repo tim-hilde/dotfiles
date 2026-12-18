@@ -23,8 +23,11 @@ const logs = async (uid, sel, secs, limit = 40) => {
 const linesIn = async (uid, sel, range = "6h") => Number((await loki(uid, `query?query=${encodeURIComponent(`sum(count_over_time(${sel} [${range}]))`)}&time=${nowS()}`))[0]?.value?.[1] ?? 0);
 const traces = async (q, startS, endS, spss = 3) => { const r = await g.grafana_api_request({ endpoint: `/api/datasources/proxy/uid/tempo/api/search?q=${encodeURIComponent(q)}&limit=1000&spss=${spss}&start=${startS}&end=${endS}` }); if (r.status !== 200) throw new Error(`tempo ${r.status}`); return r.data.traces ?? []; };
 const alerts = async () => (await g.grafana_api_request({ endpoint: "/api/datasources/proxy/uid/alertmanager/api/v2/alerts?active=true&silenced=true&inhibited=true" })).data.map(a => `${a.labels.alertname} ${a.labels.cluster ?? "-"} ${a.status.state} seit ${local(a.startsAt)}`);
+const ghJson = async (cmd, fallback) => { const out = (await tools.shell({ command: `{ ${cmd} ; } 2>/dev/null` })).output; const i = out.search(/[\[{]/); try { return i < 0 ? fallback : JSON.parse(out.slice(i)); } catch { return fallback; } };
 const silences = async () => (await g.grafana_api_request({ endpoint: "/api/datasources/proxy/uid/alertmanager/api/v2/silences" })).data.filter(s => s.status.state === "active").map(s => `${s.id} bis ${local(s.endsAt)} ${s.matchers.map(m => `${m.name}=${m.value}`).join(",")}`);
 ```
+
+`tools.shell` gibt stdout und stderr zusammen zurück, und `gh` hängt Hinweise an (`hint: if you need to wait …`): `gh`-JSON nur über `ghJson` lesen (18.12.: zwei Jobs brachen sonst sofort ab). `gh event listen` verpasst, was vor seinem Start geschah: den Zustand vor und direkt nach dem Start lesen.
 
 Eine leere Antwort ist kein „0“, solange nicht feststeht, dass der Strom Daten hat: `linesIn(uid, '{namespace="<ns>"}')` daneben abfragen. Keycloak loggt wenig (17.12.: 1.672 Zeilen in 7 Tagen).
 
@@ -48,7 +51,8 @@ Bausteine für `prodq.sql` (keine temporären Views, der Modus verbietet sie):
 - Recht: `select has_column_privilege('spricht', 'merlin_spricht.calls', 'dialed_phone_number', 'UPDATE');`. Prüfe genau das Recht, das die Migration vergibt: `spricht` hat dort nur UPDATE, INSERT und SELECT sind `f`.
 - Spalte oder Tabelle: `select attname from pg_attribute where attrelid = 'public.spricht_configs'::regclass and attname = 'speech_rate' and not attisdropped;` und `select to_regclass('public.pbx_connections');`. Nicht `information_schema.columns`: Es zeigt nur Spalten, die `readonly` lesen darf, und meldet eine vorhandene Spalte als fehlend.
 - Größe: `select relname, reltuples::bigint, pg_size_pretty(pg_total_relation_size(oid)) from pg_class where relname in ('calls', …);`
-- Sperren: `select c.relname, l.mode, l.granted from pg_locks l join pg_class c on c.oid = l.relation where c.relname in ('calls', …) and l.mode like '%Exclusive%';`
+- Sperren: `select c.relname, l.mode, l.granted from pg_locks l join pg_class c on c.oid = l.relation where c.relname in ('calls', …) and l.mode like '%Exclusive%';`. Vor einer Migration mit ACCESS EXCLUSIVE alle Modi abfragen, auch `AccessShareLock`. `readonly` sieht die Sperren aller Logins, aber nicht `xact_start` und `query` fremder Sitzungen, also nicht, wie lange eine Sperre schon steht: direkt vor dem Merge 6× im Abstand von 15 s abfragen (18.12.: der Scraper hielt auf `documents_mapping` nur kurze Sperren, 1 von 6 Abfragen).
+- `readonly` darf `forms`, `form_fields` und `document_expiry_rules` nicht lesen (18.12.): Abfragen darauf sind ein Schritt für Tim.
 
 **Secrets nur nach Namen**, aus dem Checkout des Repos: `infisical secrets --env=prod --path=<pfad> -o json | jq -r '.[].secretKey'`. Werte nie ausgeben.
 
@@ -58,15 +62,17 @@ Bausteine für `prodq.sql` (keine temporären Views, der Modus verbietet sie):
 
 Head `staging`. Ein Merge auf `main` startet `db-migrate` (nur wenn Migrationen dabei sind), `Cluster image`, `migrations-in-order` und `warm-cache`.
 
-| Schritt | Woran erkennbar | Dauer am 16.12. |
+| Schritt | Woran erkennbar | Dauer am 16.12. / 18.12. |
 |---|---|---|
-| `db-migrate` | `gh run list -R Merlin-Digital-Solutions/merlin-dashboard --branch main --workflow db-migrate --limit 1 --json databaseId,status,conclusion`; Log: `gh run view <id> -R … --log \| grep -E 'applying\|ERROR\|lock'`, je Migration eine Zeile `applying <datei>.sql` | 45 s für 11 Migrationen |
-| `Cluster image` | Lauf grün, öffnet den Bot-PR | 8 min |
-| Bot-PR `digest/dashboard-prod` | gemergt nach `pruefen` | 16 min |
-| Flux rollt aus | `dashboard-web` 2 und `dashboard-jobs` 4 Pods in `dashboard-prod` auf dem Digest aus `apps/dashboard/prod/images.yaml`, `kube_deployment_status_replicas_available{namespace="dashboard-prod"}` | 3 min |
+| `db-migrate` | `gh run list -R Merlin-Digital-Solutions/merlin-dashboard --branch main --workflow db-migrate --limit 1 --json databaseId,status,conclusion`; Log: `gh run view <id> -R … --log \| grep -E 'applying\|ERROR\|lock'`, je Migration eine Zeile `applying <datei>.sql` | 45 s für 11 Migrationen / 58 s für 7 |
+| `Cluster image` | Lauf grün, öffnet den Bot-PR | 8 min / 6 min |
+| Bot-PR `digest/dashboard-prod` | gemergt nach `pruefen` | 16 min / 12 min |
+| Flux rollt aus | `dashboard-web` 2 und `dashboard-jobs` 4 Pods in `dashboard-prod` auf dem Digest aus `apps/dashboard/prod/images.yaml`, `kube_deployment_status_replicas_available{namespace="dashboard-prod"}` | 3 min / 4 min |
 | Jobs laufen | `logs("loki-merlin-cluster", '{namespace="dashboard-prod"} \|= "run finished"', 900)` mit `"status":"succeeded"` | nächster Takt des Jobs |
 
-Gesamt 27 min vom Merge bis zu den neuen Pods. Zwischen `db-migrate` und den neuen Pods laufen die alten Pods gegen das neue Schema.
+Gesamt 27 min (16.12.) bzw. 22 min (18.12.) vom Merge bis zu den neuen Pods. Zwischen `db-migrate` und den neuen Pods laufen die alten Pods gegen das neue Schema.
+
+Vor dem Merge: Das Label `migration-ok` startet `db-migration` neu, mit `pgtap` (18.12.: 21 min) und `data-layer` (9 min); so lange bleibt der PR `BLOCKED`. Tims Ja zum Label deshalb früh erfragen, nicht direkt vor dem Merge. Ein neuer Merge nach `staging` entfernt das Label wieder.
 
 Fehlerzeilen: `` '{namespace="dashboard-prod"} |~ `level\\\\?":\\\\?"(error|fatal)`' `` (16.12. vor dem Release: 1–2 je Stunde, `trpc call failed :: aborted`).
 
@@ -80,7 +86,8 @@ Head `staging`. Kein Flux für Agent und Brücke: Der Wächter (`merlin-deploy` 
 
 | Schritt | Woran erkennbar | Dauer am 16.12. |
 |---|---|---|
-| `Build image` (Tests und Build) | Lauf grün, Tag `prod-<sha7>` | 13 min |
+| `Build image` (Tests und Build) | Lauf grün, Tag `prod-<sha7>` | 13 min (18.12.: 12,5 min) |
+| PgBouncer, nur wenn `infra/k8s/pgbouncer/` sich ändert | Flux, nicht der Wächter: `kube_pod_container_info{cluster="spricht-prod",namespace="merlin",container="pgbouncer"}` mit dem neuen Tag auf beiden Pods | 18.12.: 3 min nach dem Merge, vor dem Agent |
 | Wächter rollt den Agent aus | `waechter: prod prod-<alt> -> prod-<sha7>@sha256:<12> (image.yml-Lauf <id>), config … rolle aus`, dann `waechter: prod laeuft jetzt auf prod-<sha7>` | 1 min bis zum Takt, 3,5 min Rollout |
 | Startprüfung | `{namespace="merlin"} \|= "[PREFLIGHT]"`: `alle 7 essenziellen Dienste ok`, `call-tables    ok` | mit dem neuen Pod |
 | Agent bereit | `kube_pod_container_info{cluster="spricht-prod",namespace="merlin",container="agent"}` mit `prod-<sha7>`; `kube_deployment_status_replicas_available{cluster="spricht-prod",deployment="merlin-agent"}`; der alte Worker loggt `draining worker` und hält laufende Anrufe bis 1800 s | |
@@ -104,6 +111,7 @@ const exc = await traces(`{ ${base} && event:name = "exception" } | select(name)
 Release je Anruf steht in `span.langfuse.release` (`prod-<sha7>@sha256:<12>`). 16.12., 6 h vor dem Release: 436 Anrufe, 7 mit Fehler-Spans (5× `tevis_api GET /concerns`, je 1× Timeout Azure Search und Azure OpenAI), 19 mit Exceptions (`request_transfer`, `guard.missing_final`).
 
 Erwartete Alarme:
+- `SprichtKapazitaetsbodenAmMorgenAusgeblieben` ist jeden Abend ab 16:00 aktiv und wird nur werktags 07:45–09:00 gemeldet; nicht vom Release.
 - `SprichtSipBrueckeOhneDashboard`, solange das Dashboard die Route der Brücke noch nicht ausliefert: Die Brücke loggt `bridge config failed` mit `reason: HTTP 404` und versucht es weiter. Löst sich nach dem Dashboard-Rollout.
 - `SprichtSipKeineAktiveBruecke` vor dem ersten `fip takeover`, `SprichtSipUebernahme` beim ersten `fip takeover` eines Kaltstarts. Löst sich nach 30 min; Stummschaltungen erst danach aufheben, sonst kommt er als neues Ereignis.
 

@@ -47,7 +47,7 @@ Form der Nachricht:
 ### Vor dem Merge
 - [ ] **du:** <Handlung>
 ### 1. <Repo> mergen
-- [ ] **ich:** <Meilenstein> (<woran erkennbar>)
+- [ ] **ich prüfe:** <Meilenstein> (<woran erkennbar>)
 → **Go für <Repo 2>**, sobald <Bedingung>.
 ### 2. <Repo 2> mergen
 - [ ] …
@@ -56,15 +56,15 @@ Form der Nachricht:
 - [ ] **<Name>:** <Schritt aus PR oder Review>
 ```
 
-Jede Zeile beginnt mit **ich**, **du** oder einem Vornamen. Ohne Entscheidung entfällt „Bevor du mergst“ zugunsten eines Satzes.
+Jede Zeile beginnt mit **ich prüfe** (beobachten: Build, Bot-PR und Rollout laufen von selbst), **ich** (selbst tun: eine Abfrage, ein Label nach Tims Ja), **du** oder einem Vornamen. Ohne Entscheidung entfällt „Bevor du mergst“ zugunsten eines Satzes.
 
 ## 2. Begleiten
 
 Auslöser: Tim sagt, dass er gemergt hat.
 
 1. **Merge-Commit** mit `gh pr view <n> -R <owner>/<repo> --json mergeCommit,mergedAt`. Beim ersten Merge des Releases erneuerst du `baseline.json`, wenn es älter als eine Stunde ist, mit einem Fenster, das an diesem `mergedAt` endet; danach nicht mehr, sonst zählt der Release in seinen eigenen Vergleichswert. Die Belege der Kette tragen seinen `<sha7>`; trägt ein Bot-PR oder ein Image einen anderen, hat jemand parallel auf `main` gemergt: Prüfe, ob der Release-Commit enthalten ist (`repos.md`, „Bot-PR“).
-2. **Je Kette ein Hintergrund-Job** (`execute` mit `background: true`): eine Schleife aus `await tools.shell({ command: "sleep 60" })` und den Lese-Abfragen aus `repos.md`, oder `gh run watch <id> -R … --exit-status` bzw. `gh event listen` für den Bot-PR. Frist ist das Doppelte der typischen Dauer aus `repos.md`. Der Job endet mit `ok`, `failed` oder `overdue` und gibt die Zeitleiste zurück (Uhrzeit, Beleg). Steht unterwegs eine Go-Bedingung, endet er dort, und ein neuer Job übernimmt den Rest. Im Vordergrund fragst du nicht in Schleifen ab; einzelne Abfragen sind in Ordnung.
-3. **Wann Tim eine Nachricht bekommt:** sofort bei einem Go, einem Fehlschlag, einem neuen Alarm, einem überfälligen Schritt oder einer Frage. Sonst eine Nachricht je Repo, sobald es ganz live ist, mit der Zeitleiste und dem, was noch offen ist.
+2. **Je Kette ein Hintergrund-Job** (`execute` mit `background: true`): eine Schleife aus `await tools.shell({ command: "sleep 60" })` und den Lese-Abfragen aus `repos.md`, oder `gh run watch <id> -R … --exit-status` bzw. `gh event listen` für den Bot-PR. Frist ist das Doppelte der typischen Dauer aus `repos.md`. Der Job endet mit `ok`, `failed` oder `overdue` und gibt die Zeitleiste zurück (Uhrzeit, Beleg). Er endet beim ersten Ereignis, das Tim eine Nachricht schuldet (Punkt 3), nicht erst am Ende der Kette, und ein neuer Job übernimmt den Rest. Auf den Merge selbst wartet ein eigener Job, der beim Merge endet. `gh`-Ausgaben liest du mit `ghJson` aus `repos.md`. Im Vordergrund fragst du nicht in Schleifen ab; einzelne Abfragen sind in Ordnung.
+3. **Wann Tim eine Nachricht bekommt:** sofort, sobald der Merge erkannt ist (Merge-Commit, ob er dem geprüften Stand entspricht) und sobald `db-migrate` durch ist, dazu bei einem Go, einem Fehlschlag, einem neuen Alarm, einem überfälligen Schritt oder einer Frage. Sonst eine Nachricht je Repo, sobald es ganz live ist, mit der Zeitleiste und dem, was noch offen ist.
 4. **Go:** „**Go für den <Repo>-Merge.**“ mit den Belegen der Bedingung. Mergt Tim in anderer Reihenfolge oder beides zugleich, prüfst du die Bedingung sofort und sagst, was live fehlt, bis sie steht, und was das für Anrufer oder Nutzer heißt.
 5. **Fehlschlag:** die Log-Zeile, die Ursache und ob ein Rerun hilft (eine Sperre bei `db-migrate`; ein wackliger Test, den der PR-Lauf am selben Commit bestanden hat). Den Rerun fragst du im Auswahldialog, unter den Regeln oben.
 6. **Überfällig:** einmal melden, mit dem letzten Beleg und der wahrscheinlichen Ursache (Bot-PR nicht geöffnet, `pruefen` rot, Flux hängt, der Wächter loggt nichts).
@@ -89,7 +89,10 @@ Auslöser: Tim sagt, dass er gemergt hat.
 | Offene Punkte nach Person erst auf Nachfrage | Am Ende ungefragt als Slack-Block |
 | Leere Abfrage als „keine Fehler“ gemeldet | Strom auf Daten prüfen, sonst „Beleg fehlt“ |
 | Zwei Anrufe als Entwarnung | Stichprobe nennen, Nachtermin anbieten |
-| Eine Nachricht je Meilenstein | Sofort nur Go, Fehlschlag, Alarm, überfällig, Frage; sonst je Repo, wenn live |
+| Eine Nachricht je Meilenstein | Sofort nur Merge erkannt, `db-migrate` durch, Go, Fehlschlag, Alarm, überfällig, Frage; sonst je Repo, wenn live |
+| Hintergrund-Job meldet sich erst am Ende der Kette, Tim hat längst gemergt | Job endet beim ersten Ereignis für Tim; auf den Merge wartet ein eigener Job |
+| `JSON.parse` auf die rohe `gh`-Ausgabe, der Job bricht an `hint: …` ab | `ghJson` aus `repos.md` |
+| „ich:“ vor Schritten, die von selbst laufen | „ich prüfe:“; „ich:“ nur für das, was du selbst tust |
 | Hintergrund-Job ohne Frist, ein hängender Schritt bleibt still | Frist = 2 × typische Dauer, Ergebnis `overdue` |
 | Anderer sha im Bot-PR, trotzdem „live“ | Prüfen, ob der Release-Commit enthalten ist |
 | `db-migrate` einfach neu gestartet | Rerun schreibt auf Prod: Tims Ja, vorher Sperren zeigen |
