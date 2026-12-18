@@ -52,7 +52,7 @@ Form der Nachricht:
 ### 2. <Repo 2> mergen
 - [ ] …
 ### Nach dem Release
-- [ ] **Wer mergt:** Neuigkeiten mit `save_changelog_entries` (Dashboard, Spricht, Schreibt, ris-mvp)
+- [ ] **Wer mergt:** Neuigkeiten mit `save_changelog_entries` (Dashboard, Spricht, Schreibt, merlin-recherchiert)
 - [ ] **<Name>:** <Schritt aus PR oder Review>
 ```
 
