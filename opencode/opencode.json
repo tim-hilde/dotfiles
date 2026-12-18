@@ -202,6 +202,7 @@
         "url": "https://mcp.context7.com/mcp"
       },
       "slack": {
+        "disabled": true,
         "type": "remote",
         "url": "https://mcp.slack.com/mcp",
         "oauth": {
