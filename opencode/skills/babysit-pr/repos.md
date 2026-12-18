@@ -1,6 +1,6 @@
 # Deploy-Ketten und Abfragen
 
-Werte gemessen am 16. und 17.12.2026. Loki, Prometheus und Tempo rechnen in UTC; die Helfer geben Ortszeit (Europe/Berlin) aus, Zeitfenster bleiben Unix-Sekunden. Weicht ein Wert ab (Dauer, Log-Zeile, Label), melde das und trage ihn nach dem Release hier nach.
+Werte gemessen vom 16. bis 18.12.2026. Loki, Prometheus und Tempo rechnen in UTC; die Helfer geben Ortszeit (Europe/Berlin) aus, Zeitfenster bleiben Unix-Sekunden. Weicht ein Wert ab (Dauer, Log-Zeile, Label), melde das und trage ihn nach dem Release hier nach.
 
 ## Gemeinsam
 
@@ -30,7 +30,7 @@ Eine leere Antwort ist kein „0“, solange nicht feststeht, dass der Strom Dat
 
 **Laufende Images:** `pq('count by (cluster, namespace, container, image_spec) (kube_pod_container_info{namespace="<ns>"})')`. Im merlin-cluster steht nur der Digest im `image_spec`; den erwarteten Digest liest du aus `apps/<app>/<env>/images.yaml` auf merlin-cluster `main` (`gh api repos/Merlin-Digital-Solutions/merlin-cluster/contents/apps/<app>/<env>/images.yaml --jq .content | base64 -d`). Spricht trägt den Tag (`prod-<sha7>@sha256:…`). Neustarts: `pq('sum by (pod) (increase(kube_pod_container_status_restarts_total{namespace="<ns>"}[30m])) > 0')`.
 
-**Bot-PR in merlin-cluster** (Dashboard, Schreibt, Identity): Absender `app/merlin-cluster-deploy`, Branch `digest/<app>-<env>`, Auto-Merge nach dem Check `pruefen`. Finden: `gh pr list -R Merlin-Digital-Solutions/merlin-cluster --head digest/<app>-prod --state all --limit 1 --json number,title,state,createdAt,mergedAt,url`. Der Titel nennt den Commit (`… image from <repo> <sha7>`); ist es nicht der Merge-Commit des Releases, prüfe mit `gh api repos/Merlin-Digital-Solutions/<repo>/compare/<release_sha>...<sha7> --jq .status` (`ahead` oder `identical`: enthalten). Warten im Hintergrund: `gh event listen --resource <url> --event com.github.pull_request.state.changed.v1 --timeout <Frist>`, Frist das Doppelte der Dauer des Bot-PRs beim Repo (Dashboard 32m, Schreibt 26m, Identity 2h). Nie approven, mergen oder Labels setzen.
+**Bot-PR in merlin-cluster** (Dashboard, Schreibt, Identity, merlin-recherchiert): Absender `app/merlin-cluster-deploy`, Branch `digest/<app>-<env>`, Auto-Merge nach dem Check `pruefen`. Finden: `gh pr list -R Merlin-Digital-Solutions/merlin-cluster --head digest/<app>-prod --state all --limit 1 --json number,title,state,createdAt,mergedAt,url`. Der Titel nennt den Commit (`… image from <repo> <sha7>`); ist es nicht der Merge-Commit des Releases, prüfe mit `gh api repos/Merlin-Digital-Solutions/<repo>/compare/<release_sha>...<sha7> --jq .status` (`ahead` oder `identical`: enthalten). Warten im Hintergrund: `gh event listen --resource <url> --event com.github.pull_request.state.changed.v1 --timeout <Frist>`, Frist das Doppelte der Dauer des Bot-PRs beim Repo (Dashboard 32m, Schreibt 26m, Identity 2h, merlin-recherchiert 30m). Nie approven, mergen oder Labels setzen.
 
 **Prod-DB nur lesend.** Aus dem Checkout `~/code/merlin/merlin-dashboard` (dort liegt `.infisical.json`):
 
@@ -143,3 +143,42 @@ Fehlerzeilen: `'{namespace="identity-prod"} |~ " ERROR "'`; Anmeldefehler `'{nam
 Staging: Namespace `identity-staging`, `https://id-staging.hallomerlin.de`.
 
 Rückweg: den Digest-Commit in merlin-cluster zurücknehmen; nur vorschlagen.
+
+## merlin-recherchiert
+
+Head `staging`. Ein Merge auf `main` startet `Cluster image` und `CI Tests`; `CI Tests` hält keinen Deploy auf. Einen Migrations-Workflow gibt es nicht: `ris-migrate` läuft als Init-Container in jedem Pod und wendet neue Migrationen beim Rollout an. Die alten Pods laufen danach kurz gegen das neue Schema, deshalb sind die Migrationen rückwärtsverträglich.
+
+| Schritt | Woran erkennbar | Dauer am 18.12. |
+|---|---|---|
+| `Cluster image` | `gh run list -R Merlin-Digital-Solutions/merlin-recherchiert --branch main --workflow "Cluster image" --limit 1 --json databaseId,status,conclusion`; öffnet am Ende den Bot-PR | 1,5 min |
+| Bot-PR `digest/ris-prod` (`apps/ris/prod/images.yaml`, Titel `ris-prod: image from merlin-recherchiert <sha7>`) | gemergt nach `pruefen` | 13 min (10.–17.12.: 10–15 min) |
+| Flux rollt aus | `ris-mcp` 2, `ris-worker` 1, `ris-admin` 1 Pod in `ris-prod` auf dem Digest aus `apps/ris/prod/images.yaml`; `kube_deployment_status_replicas_available{namespace="ris-prod"}` | 1 min |
+| Migrationen | je neuer Pod `ris_migrate: angewandt: <n> Migration(en)` in Loki; Prod-DB `select count(*), max(applied_at) from schema_migrations;` | mit den Pods |
+| Läufe | `logs("loki-merlin-cluster", '{namespace="ris-prod"} \|= "ris-lauf:"', 86400)`: `ris-lauf: ERFOLG <Kommune> run=<id>`; der Nachtlauf startet um 03:30 Berlin | nächster Lauf |
+
+Gesamt 16 min vom Merge bis zu den neuen Pods. `ris-worker` startet mit `Recreate` neu und bricht einen laufenden Lauf ab: vor dem Merge offene Läufe prüfen (unten) und nicht während des Nachtlaufs mergen.
+
+Logs: Die Zeile der App steht als JSON im Feld `log` der Loki-Zeile, der Pod-Name im Feld `container_name`. Ein Stream-Label `container` gibt es nicht; nach Pod gruppieren mit `| json container_name="container_name"`. Loki-Abfragen höchstens 24 h.
+- Fehlerzeilen: `'{namespace="ris-prod"} |~ "level[^a-zA-Z]{1,8}(ERROR|CRITICAL)"'` (18.12., 6 h vor dem Release: 0 bei 540 Zeilen).
+- MCP-Aufrufe, eine Zeile je Tool-Call (`mcp_server/audit.py`): `'{namespace="ris-prod"} |~ "[^_]duration_ms"'`, mit Fehler zusätzlich `!~ "status[^a-z]{1,8}ok"` (18.12., 6 h vor dem Release: 25, davon 13 `search`, 10 `fetch`, 2 `get_paper_history`, alle `ok`). Unter 30 Aufrufen ist der Vergleich keine Aussage; der erste echte Test ist der Nachtlauf mit allen Kommunen.
+- ris sendet keine Traces, Tempo entfällt.
+
+**Prod-DB nur lesend**, aus dem Checkout `~/code/merlin/ris-mvp` (dort liegt `.infisical.json`):
+
+```bash
+T="${TMPDIR%/}/opencode"; mkdir -p "$T"
+infisical run --env=prod --path=/merlin-ris --silent -- sh -c 'CA=$(mktemp); printf "%s" "$DB_CA" > "$CA"; PGSSLMODE=verify-full PGSSLROOTCERT="$CA" PGOPTIONS="-c default_transaction_read_only=on -c statement_timeout=60000" psql -X -A -F " | " "$DB_CONNECTION" -f "$1"; rm -f "$CA"' _ "$T/risprod.sql"
+```
+
+Bausteine für `risprod.sql`:
+- Offene Läufe, vor dem Merge: `select r.run_id, m.name, r.trigger, r.status, r.started_at from pipeline_run r join municipality m using (municipality_id) where r.status in ('queued', 'running');`
+- Personensichten und Master-Keys: `select m.name, k.created_at, v.state, v.last_error from rim_master_key k join ris_view v using (municipality_id) join municipality m using (municipality_id) where v.state <> 'revoked';` (18.12.: nur Stemwede, Sicht `active`).
+- Erstabrufe seit dem Rollout: `select count(*) from pipeline_run where trigger = 'view_initial' and queued_at > '<Rollout>';`
+
+Erwartete Alarme:
+- `RisLaufFehlgeschlagen` (ris-staging) und `RisLaufInProdFehlgeschlagen` (ris-prod) je Kommune und Stufe, aus der Zeile `ris-lauf: FEHLER`. Die Regel wertet stündlich ein 2-h-Fenster aus; ein Alarm bleibt also bis zu 3 h nach der Zeile stehen. Den Fehler zeigt `{namespace="ris-staging"} |= "ris-lauf: FEHLER"` im Feld `error`. 18.12.: Karben auf Staging, „Antwort ist kein OParl-JSON (text/html, Seitentitel „Wartungsarbeiten“)“, nicht vom Release.
+- `RisLaeufeInProdSindStumm` nach 26 h ohne `ris-lauf: ERFOLG` oder `WARNUNG` vom Worker.
+
+Staging: Merge auf `staging` → `Cluster image` → Bot-PR `digest/ris-staging`, Namespace `ris-staging` (18.12.: Pods 2 min nach dem Bot-PR).
+
+Wenn es hakt: Ändert ein Release die Bindung des Master-Keys (`PURPOSE` in `views/crypto.py`), kann der Worker den gespeicherten Key nicht mehr lesen. Dann den Key nach dem Rollout im Prod-Dashboard neu hinterlegen, vor 03:30, sonst setzt der Nachtlauf die Sicht auf `suspended` (18.12.: 2 min nach dem Rollout hinterlegt, Sicht blieb `active`, kein Erstabruf). Rückweg: den Digest-Commit in merlin-cluster zurücknehmen; nur vorschlagen. Migrationen gehen dabei nicht zurück.
