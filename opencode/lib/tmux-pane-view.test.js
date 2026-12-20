@@ -50,7 +50,13 @@ const view = ({ isRunning, ...state } = {}) => derivePaneView(context(state), is
 const at = (sessionID) => ({ type: "session", sessionID });
 
 test("home screen without tabs is done, untitled, in the TUI's directory", () => {
-  assert.deepEqual(view(), { state: "done", title: "", project: "dotfiles" });
+  assert.deepEqual(view(), {
+    state: "done",
+    title: "",
+    project: "dotfiles",
+    root: undefined,
+    request: undefined,
+  });
 });
 
 test("idle shown session is done and titled", () => {
@@ -62,6 +68,57 @@ test("idle shown session is done and titled", () => {
 test("a subagent view shows the root session's title", () => {
   const sessions = { a: { title: "Fix login" }, b: { parentID: "a", title: "explore" } };
   assert.equal(view({ route: at("b"), sessions }).title, "Fix login");
+});
+
+test("a subagent view reports the root session id", () => {
+  const sessions = { a: {}, b: { parentID: "a" } };
+  assert.equal(view({ route: at("b"), sessions }).root, "a");
+});
+
+test("a pending permission in a subagent is the request", () => {
+  const sessions = {
+    a: {},
+    b: {
+      parentID: "a",
+      permissions: [{ id: "per_1", action: "shell", resources: ["git push origin main", "x"] }],
+    },
+  };
+  assert.deepEqual(view({ route: at("a"), sessions }).request, {
+    kind: "permission",
+    text: "shell git push origin main",
+  });
+});
+
+test("a permission without resources is the action alone", () => {
+  const sessions = { a: { permissions: [{ id: "per_1", action: "edit", resources: [] }] } };
+  assert.equal(view({ route: at("a"), sessions }).request.text, "edit");
+});
+
+test("a pending question uses the field description, then title, then form title", () => {
+  const questionOf = (form) =>
+    view({ route: at("a"), sessions: { a: { forms: [{ id: "frm_1", ...form }] } } }).request;
+  assert.deepEqual(
+    questionOf({
+      title: "Questions",
+      fields: [{ key: "q", title: "Versand", description: "Wer soll senden?" }],
+    }),
+    { kind: "question", text: "Wer soll senden?" },
+  );
+  assert.equal(
+    questionOf({ title: "Questions", fields: [{ key: "q", title: "Versand" }] }).text,
+    "Versand",
+  );
+  assert.equal(questionOf({ title: "Questions", fields: [{ key: "q" }] }).text, "Questions");
+});
+
+test("a member's permission comes before its form", () => {
+  const sessions = {
+    a: {
+      permissions: [{ id: "per_1", action: "edit", resources: ["x.js"] }],
+      forms: [{ id: "frm_1", title: "Questions", fields: [] }],
+    },
+  };
+  assert.equal(view({ route: at("a"), sessions }).request.kind, "permission");
 });
 
 test("a running subagent makes the shown session working", () => {

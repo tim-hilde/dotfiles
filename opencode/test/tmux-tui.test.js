@@ -47,6 +47,14 @@ test("publishes the pane state file and removes it on cleanup", async () => {
     { pane: payload.pane, state: payload.state, title: payload.title, project: payload.project, pid: payload.pid },
     { pane: "%990001", state: "working", title: "Fix login", project: "dotfiles", pid: process.pid },
   );
+  assert.deepEqual(Object.keys(payload).sort(), [
+    "pane",
+    "pid",
+    "project",
+    "state",
+    "title",
+    "updatedAt",
+  ]);
   // tmux/agent-switch.sh and agent-grid.sh match this with a whitespace-free regex.
   assert.match(raw, /"updatedAt":[0-9]+/);
 

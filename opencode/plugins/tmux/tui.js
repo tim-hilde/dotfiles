@@ -81,7 +81,14 @@ export default {
       try {
         writeFileSync(
           tmpFile,
-          JSON.stringify({ pane, ...view, pid: process.pid, updatedAt: Date.now() }),
+          JSON.stringify({
+            pane,
+            state: view.state,
+            title: view.title,
+            project: view.project,
+            pid: process.pid,
+            updatedAt: Date.now(),
+          }),
         );
         renameSync(tmpFile, file);
       } catch {}

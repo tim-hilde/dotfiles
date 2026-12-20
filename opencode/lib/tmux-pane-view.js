@@ -20,6 +20,20 @@ export function paneRoots({ data, ui }) {
   ];
 }
 
+const requestOf = (data, id) => {
+  const permission = data.session.permission.list(id)?.[0];
+  if (permission)
+    return {
+      kind: "permission",
+      text: [permission.action, permission.resources?.[0]].filter(Boolean).join(" "),
+    };
+  const form = data.session.form.list(id)?.[0];
+  if (form) {
+    const field = form.fields?.[0];
+    return { kind: "question", text: field?.description || field?.title || form.title };
+  }
+};
+
 const keepsWorking = (job) => job.kind === "codemode" || (job.kind === "shell" && !job.persistent);
 
 export function derivePaneView(
@@ -46,5 +60,11 @@ export function derivePaneView(
   const directory =
     shown?.location?.directory ?? (location ?? data.location.default()).directory;
 
-  return { state, title: shown?.title ?? "", project: basename(directory) };
+  return {
+    state,
+    title: shown?.title ?? "",
+    project: basename(directory),
+    root: shownID ? data.session.root(shownID) : undefined,
+    request: members.map((id) => requestOf(data, id)).find(Boolean),
+  };
 }
