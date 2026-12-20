@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+source_app=/opt/homebrew/opt/terminal-notifier/terminal-notifier.app
+icon=/Applications/Ghostty.app/Contents/Resources/Ghostty.icns
+lsregister=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+target="$HOME/Applications/OpenCode Notifier.app"
+
+[[ -d $source_app ]] || { echo "terminal-notifier not found at $source_app (brew install terminal-notifier)" >&2; exit 1; }
+[[ -f $icon ]] || { echo "Ghostty icon not found at $icon" >&2; exit 1; }
+
+mkdir -p "$(dirname "$target")"
+tmp=$(mktemp -d "$(dirname "$target")/.opencode-notifier.XXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+
+cp -R "$source_app/." "$tmp"
+chmod 755 "$tmp"
+cp "$icon" "$tmp/Contents/Resources/Terminal.icns"
+
+plist="$tmp/Contents/Info.plist"
+/usr/libexec/PlistBuddy \
+  -c "Set :CFBundleIdentifier de.tim.opencode-notifier" \
+  -c "Set :CFBundleName OpenCode" \
+  -c "Add :CFBundleDisplayName string OpenCode" \
+  "$plist"
+
+codesign --force --deep -s - "$tmp" >/dev/null 2>&1
+
+rm -rf "$target"
+mv "$tmp" "$target"
+"$lsregister" -f "$target"
