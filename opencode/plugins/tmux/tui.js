@@ -86,6 +86,7 @@ export default {
     let posted = false;
     let toasted = false;
     let removals = 0;
+    let latestPost = 0;
 
     const lookingAtPane = async () => {
       try {
@@ -107,6 +108,7 @@ export default {
 
     const post = async (message, view) => {
       const seen = removals;
+      const postID = ++latestPost;
       if (await lookingAtPane()) return;
       if (disposed || seen !== removals) return;
       posted = true;
@@ -117,7 +119,7 @@ export default {
         message,
         execute: clickCommand(pane, homedir()),
       });
-      if (seen !== removals) removeNotification(group);
+      if (seen !== removals && postID === latestPost) removeNotification(group);
       if (result.code === 0 || toasted) return;
       toasted = true;
       ctx.ui.toast.show({

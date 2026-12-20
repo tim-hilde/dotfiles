@@ -32,7 +32,7 @@ const escapeValue = (value) =>
 
 let ensuring;
 
-export function ensureNotifierApp() {
+function ensureNotifierApp() {
   ensuring ??= process.env.OC_NOTIFIER_BIN || existsSync(bin())
     ? Promise.resolve({ code: 0, error: "" })
     : run(BUILD_SCRIPT, [], { timeout: BUILD_TIMEOUT_MS });

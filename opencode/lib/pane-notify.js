@@ -11,7 +11,7 @@ export function settleState({ last, view, doneSince, now }) {
 }
 
 export function requestMessage({ kind, text }) {
-  const line = (text ?? "").replace(/\s+/g, " ").trim();
+  const line = text.replace(/\s+/g, " ").trim();
   const prefix = kind === "permission" ? "Braucht Freigabe" : "Wartet auf dich";
   const message = line ? `${prefix}: ${line}` : `${prefix}.`;
   return message.length > MAX_MESSAGE_LEN ? `${message.slice(0, MAX_MESSAGE_LEN - 1)}…` : message;

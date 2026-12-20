@@ -25,12 +25,12 @@ const requestOf = (data, id) => {
   if (permission)
     return {
       kind: "permission",
-      text: [permission.action, permission.resources?.[0]].filter(Boolean).join(" "),
+      text: [permission.action, permission.resources[0]].filter(Boolean).join(" "),
     };
   const form = data.session.form.list(id)?.[0];
   if (form) {
-    const field = form.fields?.[0];
-    return { kind: "question", text: field?.description || field?.title || form.title };
+    const [field] = form.fields;
+    return { kind: "question", text: field.description || field.title || form.title };
   }
 };
 
@@ -47,16 +47,15 @@ export function derivePaneView(
     return family.length ? family : [root];
   });
 
-  const pending = (id) =>
-    (data.session.permission.list(id)?.length ?? 0) > 0 ||
-    (data.session.form.list(id)?.length ?? 0) > 0;
-  const state = members.some(pending)
+  const request = members.map((id) => requestOf(data, id)).find(Boolean);
+  const state = request
     ? "waiting"
     : members.some(isRunning) || roots.some((root) => data.job.list(root).some(keepsWorking))
       ? "working"
       : "done";
 
-  const shown = shownID ? data.session.get(data.session.root(shownID)) : undefined;
+  const root = shownID ? data.session.root(shownID) : undefined;
+  const shown = root ? data.session.get(root) : undefined;
   const directory =
     shown?.location?.directory ?? (location ?? data.location.default()).directory;
 
@@ -64,7 +63,7 @@ export function derivePaneView(
     state,
     title: shown?.title ?? "",
     project: basename(directory),
-    root: shownID ? data.session.root(shownID) : undefined,
-    request: members.map((id) => requestOf(data, id)).find(Boolean),
+    root,
+    request,
   };
 }

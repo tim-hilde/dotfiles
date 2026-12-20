@@ -115,7 +115,7 @@ test("a member's permission comes before its form", () => {
   const sessions = {
     a: {
       permissions: [{ id: "per_1", action: "edit", resources: ["x.js"] }],
-      forms: [{ id: "frm_1", title: "Questions", fields: [] }],
+      forms: [{ id: "frm_1", title: "Questions", fields: [{ key: "q" }] }],
     },
   };
   assert.equal(view({ route: at("a"), sessions }).request.kind, "permission");
@@ -129,13 +129,13 @@ test("a running subagent makes the shown session working", () => {
 test("a pending permission in the family wins over running", () => {
   const sessions = {
     a: { running: true },
-    b: { parentID: "a", running: true, permissions: [{ id: "per_1" }] },
+    b: { parentID: "a", running: true, permissions: [{ id: "per_1", action: "edit", resources: [] }] },
   };
   assert.equal(view({ route: at("a"), sessions }).state, "waiting");
 });
 
 test("a pending form (question) is waiting", () => {
-  const sessions = { a: { running: true, forms: [{ id: "frm_1" }] } };
+  const sessions = { a: { running: true, forms: [{ id: "frm_1", title: "Questions", fields: [{ key: "q" }] }] } };
   assert.equal(view({ route: at("a"), sessions }).state, "waiting");
 });
 
@@ -193,7 +193,7 @@ test("another session's background script does not count", () => {
 });
 
 test("a pending permission wins over a background script", () => {
-  const sessions = { a: { permissions: [{ id: "per_1" }] } };
+  const sessions = { a: { permissions: [{ id: "per_1", action: "edit", resources: [] }] } };
   const jobs = [{ kind: "codemode", sessionID: "a" }];
   assert.equal(view({ route: at("a"), sessions, jobs }).state, "waiting");
 });
