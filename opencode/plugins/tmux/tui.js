@@ -119,13 +119,11 @@ export default {
       });
       if (result.code === 0 || toasted) return;
       toasted = true;
-      try {
-        ctx.ui.toast.show({
-          variant: "error",
-          title: "Mac-Benachrichtigung",
-          message: failureMessage(result),
-        });
-      } catch {}
+      ctx.ui.toast.show({
+        variant: "error",
+        title: "Mac-Benachrichtigung",
+        message: failureMessage(result),
+      });
     };
 
     const remove = () => {

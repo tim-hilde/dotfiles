@@ -9,31 +9,25 @@ const BUILD_SCRIPT = fileURLToPath(new URL("../bin/opencode-notifier-app", impor
 const PLIST_PREFIXES = ["[", "(", "{", '"', "'", "<"];
 
 const bin = () =>
-  process.env.OC_NOTIFIER_BIN ??
+  process.env.OC_NOTIFIER_BIN ||
   join(homedir(), "Applications/OpenCode Notifier.app/Contents/MacOS/terminal-notifier");
 
 const firstLine = (text) =>
-  String(text ?? "")
+  text
     .split("\n")
     .map((line) => line.trim())
     .find(Boolean) ?? "";
 
 const run = (file, args, options) =>
   new Promise((resolve) => {
-    try {
-      execFile(file, args, options, (error, _stdout, stderr) => {
-        const code = error ? (typeof error.code === "number" ? error.code : null) : 0;
-        resolve({ code, error: firstLine(stderr) || (error && code !== 0 ? firstLine(error.message) : "") });
-      });
-    } catch (error) {
-      resolve({ code: null, error: firstLine(error?.message) });
-    }
+    execFile(file, args, options, (error, _stdout, stderr) => {
+      const code = error ? (typeof error.code === "number" ? error.code : null) : 0;
+      resolve({ code, error: firstLine(stderr) });
+    });
   });
 
-const escapeValue = (value) => {
-  const text = String(value ?? "");
-  return PLIST_PREFIXES.some((prefix) => text.startsWith(prefix)) ? `\\${text}` : text;
-};
+const escapeValue = (value) =>
+  PLIST_PREFIXES.some((prefix) => value.startsWith(prefix)) ? `\\${value}` : value;
 
 let ensuring;
 

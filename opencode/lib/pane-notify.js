@@ -1,6 +1,3 @@
-// Pure decisions for the macOS notifications of an OpenCode tmux pane: when
-// `done` counts as settled, when to post or remove a banner, its copy, whether
-// Tim is looking at the pane, and what a click runs. No I/O.
 export const DONE_SETTLE_MS = 5000;
 const MAX_MESSAGE_LEN = 200;
 
@@ -14,7 +11,7 @@ export function settleState({ last, view, doneSince, now }) {
 }
 
 export function requestMessage({ kind, text }) {
-  const line = String(text ?? "").replace(/\s+/g, " ").trim();
+  const line = (text ?? "").replace(/\s+/g, " ").trim();
   const prefix = kind === "permission" ? "Braucht Freigabe" : "Wartet auf dich";
   const message = line ? `${prefix}: ${line}` : `${prefix}.`;
   return message.length > MAX_MESSAGE_LEN ? `${message.slice(0, MAX_MESSAGE_LEN - 1)}…` : message;

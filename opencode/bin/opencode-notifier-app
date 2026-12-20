@@ -24,7 +24,7 @@ plist="$tmp/Contents/Info.plist"
   -c "Add :CFBundleDisplayName string OpenCode" \
   "$plist"
 
-codesign --force --deep -s - "$tmp" >/dev/null 2>&1
+codesign --force --deep -s - "$tmp" >/dev/null
 
 rm -rf "$target"
 mv "$tmp" "$target"
