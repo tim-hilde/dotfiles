@@ -22,7 +22,7 @@ const firstLine = (text) =>
 const run = (file, args, options) =>
   new Promise((resolve) => {
     execFile(file, args, options, (error, _stdout, stderr) => {
-      const code = error ? (error.killed ? null : error.code ?? null) : 0;
+      const code = error ? (error.killed ? null : error.code ?? error.signal) : 0;
       resolve({ code, error: firstLine(stderr) });
     });
   });

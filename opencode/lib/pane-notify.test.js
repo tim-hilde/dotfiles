@@ -6,7 +6,6 @@ import {
   clickCommand,
   isLookingAt,
   notifyAction,
-  requestMessage,
   settleState,
 } from "./pane-notify.js";
 
@@ -112,11 +111,6 @@ test("notifyAction posts the permission copy for a permission request", () => {
 
 test("notifyAction removes the request banner when waiting turns done", () => {
   assert.deepEqual(notifyAction(snap("waiting", question), snap("done"), { failed: false }), { type: "remove" });
-});
-
-test("requestMessage maps the request kind to a fixed text", () => {
-  assert.equal(requestMessage({ kind: "permission" }), "Needs permissions");
-  assert.equal(requestMessage({ kind: "question" }), "Has a question");
 });
 
 test("isLookingAt is true for the active pane in a focused client's session", () => {

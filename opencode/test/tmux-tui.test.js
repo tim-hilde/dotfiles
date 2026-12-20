@@ -274,7 +274,7 @@ test("a refused notification shows one toast", async (t) => {
   }
 });
 
-test("a notifier that is killed shows the timeout toast", async (t) => {
+test("a notifier killed by a signal shows the signal in the toast", async (t) => {
   const fake = installFakes(t, { notifier: "kill -9 $$" });
   const env = { status: "running" };
   mockTime(t);
@@ -285,7 +285,7 @@ test("a notifier that is killed shows the timeout toast", async (t) => {
     advance(t, 6000);
     await waitFor(() => toasts.length === 1);
     assert.equal(fake.lines().length, 1);
-    assert.equal(toasts[0].message, "Benachrichtigung fehlgeschlagen (Code Zeitüberschreitung)");
+    assert.equal(toasts[0].message, "Benachrichtigung fehlgeschlagen (Code SIGKILL)");
   } finally {
     await cleanup();
   }
