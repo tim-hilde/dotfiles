@@ -102,6 +102,14 @@ test("notifyAction posts again for a different request", () => {
   });
 });
 
+test("notifyAction posts again when only the request kind differs", () => {
+  const permission = { kind: "permission", text: question.text };
+  assert.deepEqual(notifyAction(snap("waiting", question), snap("waiting", permission), { failed: false }), {
+    type: "post",
+    message: "Braucht Freigabe: Wer soll senden?",
+  });
+});
+
 test("notifyAction removes the request banner when waiting turns done", () => {
   assert.deepEqual(notifyAction(snap("waiting", question), snap("done"), { failed: false }), { type: "remove" });
 });

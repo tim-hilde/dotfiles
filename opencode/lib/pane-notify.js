@@ -24,7 +24,6 @@ export function notifyAction(prev, next, { failed }) {
   if (prev.state === "waiting" && next.state === "done") return { type: "remove" };
   if (
     next.state === "waiting" &&
-    next.request &&
     (prev.state !== "waiting" ||
       prev.request?.kind !== next.request.kind ||
       prev.request?.text !== next.request.text)

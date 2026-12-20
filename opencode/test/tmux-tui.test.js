@@ -55,14 +55,14 @@ function makeCtx(env = {}) {
 
 const { ctx } = makeCtx();
 
-function installFakes(t, { clients = "attached,UTF-8", notifier = "" } = {}) {
+function installFakes(t, { clients = "attached,UTF-8\\tmain", notifier = "" } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "oc-tmux-fakes-"));
   const notifierLog = join(dir, "notifier.log");
   writeFileSync(
     join(dir, "tmux"),
     `#!/bin/sh\ncase "$1" in\nlist-clients) printf '${clients}\\n';;\ndisplay-message) printf 'main\\t1\\t1\\n';;\nesac\n`,
   );
-  writeFileSync(join(dir, "notifier"), `#!/bin/sh\necho "$@" >> "${notifierLog}"\n${notifier}\n`);
+  writeFileSync(join(dir, "notifier"), `#!/bin/sh\nlog="${notifierLog}"\necho "$@" >> "$log"\n${notifier}\n`);
   chmodSync(join(dir, "tmux"), 0o755);
   chmodSync(join(dir, "notifier"), 0o755);
   const originalPath = process.env.PATH;
@@ -268,6 +268,65 @@ test("a refused notification shows one toast", async (t) => {
       variant: "error",
       title: "Mac-Benachrichtigung",
       message: "macOS erlaubt „OpenCode“ keine Mitteilungen (Systemeinstellungen → Mitteilungen).",
+    });
+  } finally {
+    await cleanup();
+  }
+});
+
+test("a notifier that is killed shows the timeout toast", async (t) => {
+  const fake = installFakes(t, { notifier: "kill -9 $$" });
+  const env = { status: "running" };
+  mockTime(t);
+  const { ctx: killedCtx, toasts } = makeCtx(env);
+  const cleanup = await plugin.setup(killedCtx);
+  try {
+    env.status = "idle";
+    advance(t, 6000);
+    await waitFor(() => toasts.length === 1);
+    assert.equal(fake.lines().length, 1);
+    assert.equal(toasts[0].message, "Benachrichtigung fehlgeschlagen (Code Zeitüberschreitung)");
+  } finally {
+    await cleanup();
+  }
+});
+
+test("a missing notifier shows the spawn error code in one toast", async (t) => {
+  installFakes(t);
+  process.env.OC_NOTIFIER_BIN = join(stateDir, "no-such-notifier");
+  const env = { status: "running" };
+  mockTime(t);
+  const { ctx: missingCtx, toasts } = makeCtx(env);
+  const cleanup = await plugin.setup(missingCtx);
+  try {
+    env.status = "idle";
+    advance(t, 6000);
+    await waitFor(() => toasts.length === 1);
+    await sleep(300);
+    assert.equal(toasts.length, 1);
+    assert.equal(toasts[0].message, "Benachrichtigung fehlgeschlagen (Code ENOENT)");
+  } finally {
+    await cleanup();
+  }
+});
+
+test("a remove that arrives during a slow post also clears the banner that lands afterwards", async (t) => {
+  const fake = installFakes(t, { notifier: '[ "$1" = "-remove" ] || { sleep 1; echo posted >> "$log"; }' });
+  const env = { status: "running" };
+  mockTime(t);
+  const cleanup = await plugin.setup(makeCtx(env).ctx);
+  const removeLine = "-remove opencode-tmux-%990001";
+  try {
+    env.status = "idle";
+    advance(t, 6000);
+    await waitFor(() => fake.lines().some((line) => line.includes("-message Fertig.")));
+
+    env.status = "running";
+    advance(t, 1000);
+    await waitFor(() => fake.lines().includes("posted"));
+    await waitFor(() => {
+      const lines = fake.lines();
+      return lines.findLastIndex((line) => line === removeLine) > lines.indexOf("posted");
     });
   } finally {
     await cleanup();

@@ -40,6 +40,7 @@ tmux/agent-status-proposals.html
 
 .repro
 .vectorcode
+/opencode/opencode-notifier-state.json
 
 .claude/
 /opencode/opencode-quota/opencode-go.json

@@ -117,6 +117,7 @@ export default {
         message,
         execute: clickCommand(pane, homedir()),
       });
+      if (seen !== removals) removeNotification(group);
       if (result.code === 0 || toasted) return;
       toasted = true;
       ctx.ui.toast.show({

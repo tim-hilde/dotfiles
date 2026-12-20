@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const POST_TIMEOUT_MS = 15000;
+const BUILD_TIMEOUT_MS = 60000;
 const BUILD_SCRIPT = fileURLToPath(new URL("../bin/opencode-notifier-app", import.meta.url));
 const PLIST_PREFIXES = ["[", "(", "{", '"', "'", "<"];
 
@@ -21,7 +22,7 @@ const firstLine = (text) =>
 const run = (file, args, options) =>
   new Promise((resolve) => {
     execFile(file, args, options, (error, _stdout, stderr) => {
-      const code = error ? (typeof error.code === "number" ? error.code : null) : 0;
+      const code = error ? (error.killed ? null : error.code ?? null) : 0;
       resolve({ code, error: firstLine(stderr) });
     });
   });
@@ -34,7 +35,7 @@ let ensuring;
 export function ensureNotifierApp() {
   ensuring ??= process.env.OC_NOTIFIER_BIN || existsSync(bin())
     ? Promise.resolve({ code: 0, error: "" })
-    : run(BUILD_SCRIPT, [], {});
+    : run(BUILD_SCRIPT, [], { timeout: BUILD_TIMEOUT_MS });
   return ensuring;
 }
 
