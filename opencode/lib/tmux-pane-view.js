@@ -22,16 +22,9 @@ export function paneRoots({ data, ui }) {
 
 const requestOf = (data, id) => {
   const permission = data.session.permission.list(id)?.[0];
-  if (permission)
-    return {
-      kind: "permission",
-      text: [permission.action, permission.resources[0]].filter(Boolean).join(" "),
-    };
+  if (permission) return { kind: "permission", id: permission.id };
   const form = data.session.form.list(id)?.[0];
-  if (form) {
-    const [field] = form.fields;
-    return { kind: "question", text: field.description || field.title || form.title };
-  }
+  if (form) return { kind: "question", id: form.id };
 };
 
 const keepsWorking = (job) => job.kind === "codemode" || (job.kind === "shell" && !job.persistent);

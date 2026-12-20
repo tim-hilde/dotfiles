@@ -52,23 +52,23 @@ test("settleState reports done at once after waiting, after a root change and on
 });
 
 const snap = (state, request, root = "ses_a") => ({ root, state, request });
-const question = { kind: "question", text: "Wer soll senden?" };
+const question = { kind: "question", id: "frm_1" };
 
 test("notifyAction stays quiet on the first tick", () => {
   assert.equal(notifyAction(undefined, snap("done"), { failed: false }), undefined);
 });
 
-test("notifyAction posts Fertig. when working turns done", () => {
+test("notifyAction posts Done when working turns done", () => {
   assert.deepEqual(notifyAction(snap("working"), snap("done"), { failed: false }), {
     type: "post",
-    message: "Fertig.",
+    message: "Done",
   });
 });
 
 test("notifyAction posts the failure copy when the session failed", () => {
   assert.deepEqual(notifyAction(snap("working"), snap("done"), { failed: true }), {
     type: "post",
-    message: "Mit Fehler beendet.",
+    message: "Failed",
   });
 });
 
@@ -86,7 +86,7 @@ test("notifyAction removes without a post when the pane switches sessions", () =
 test("notifyAction posts a question when the pane starts waiting", () => {
   assert.deepEqual(notifyAction(snap("done"), snap("waiting", question), { failed: false }), {
     type: "post",
-    message: "Wartet auf dich: Wer soll senden?",
+    message: "Has a question",
   });
 });
 
@@ -94,19 +94,19 @@ test("notifyAction stays quiet while the same request stays open", () => {
   assert.equal(notifyAction(snap("waiting", question), snap("waiting", { ...question }), { failed: false }), undefined);
 });
 
-test("notifyAction posts again for a different request", () => {
-  const other = { kind: "question", text: "Welche Datei?" };
+test("notifyAction posts again for a new request id", () => {
+  const other = { kind: "question", id: "frm_2" };
   assert.deepEqual(notifyAction(snap("waiting", question), snap("waiting", other), { failed: false }), {
     type: "post",
-    message: "Wartet auf dich: Welche Datei?",
+    message: "Has a question",
   });
 });
 
-test("notifyAction posts again when only the request kind differs", () => {
-  const permission = { kind: "permission", text: question.text };
+test("notifyAction posts the permission copy for a permission request", () => {
+  const permission = { kind: "permission", id: "per_1" };
   assert.deepEqual(notifyAction(snap("waiting", question), snap("waiting", permission), { failed: false }), {
     type: "post",
-    message: "Braucht Freigabe: Wer soll senden?",
+    message: "Needs permissions",
   });
 });
 
@@ -114,25 +114,9 @@ test("notifyAction removes the request banner when waiting turns done", () => {
   assert.deepEqual(notifyAction(snap("waiting", question), snap("done"), { failed: false }), { type: "remove" });
 });
 
-test("requestMessage collapses whitespace into one line", () => {
-  assert.equal(
-    requestMessage({ kind: "permission", text: "shell git push\n origin" }),
-    "Braucht Freigabe: shell git push origin",
-  );
-});
-
-test("requestMessage cuts long text to 200 characters", () => {
-  const message = requestMessage({ kind: "question", text: "x".repeat(500) });
-  assert.equal(message.length, 200);
-  assert.ok(message.endsWith("…"));
-});
-
-test("requestMessage has no dangling colon for an empty question", () => {
-  assert.equal(requestMessage({ kind: "question", text: " \n " }), "Wartet auf dich.");
-});
-
-test("requestMessage has no dangling colon for an empty permission", () => {
-  assert.equal(requestMessage({ kind: "permission", text: "" }), "Braucht Freigabe.");
+test("requestMessage maps the request kind to a fixed text", () => {
+  assert.equal(requestMessage({ kind: "permission" }), "Needs permissions");
+  assert.equal(requestMessage({ kind: "question" }), "Has a question");
 });
 
 test("isLookingAt is true for the active pane in a focused client's session", () => {

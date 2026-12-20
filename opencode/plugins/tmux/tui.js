@@ -88,7 +88,7 @@ export default {
     let removals = 0;
     let latestPost = 0;
 
-    const lookingAtPane = async () => {
+    const paneContext = async () => {
       try {
         const [clients, paneInfo] = await Promise.all([
           tmuxOutput(["list-clients", "-F", "#{client_flags}\t#{client_session}"]),
@@ -100,22 +100,23 @@ export default {
             "#{session_name}\t#{window_active}\t#{pane_active}",
           ]),
         ]);
-        return isLookingAt({ clients, paneInfo });
+        return { looking: isLookingAt({ clients, paneInfo }), session: paneInfo.split("\t")[0] };
       } catch {
-        return false;
+        return { looking: false, session: "OpenCode" };
       }
     };
 
     const post = async (message, view) => {
       const seen = removals;
       const postID = ++latestPost;
-      if (await lookingAtPane()) return;
+      const { looking, session } = await paneContext();
+      if (looking) return;
       if (disposed || seen !== removals) return;
       posted = true;
       const result = await postNotification({
         group,
-        title: view.title || "OpenCode",
-        subtitle: view.project,
+        title: session,
+        subtitle: view.title,
         message,
         execute: clickCommand(pane, homedir()),
       });

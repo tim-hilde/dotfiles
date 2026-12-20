@@ -140,7 +140,7 @@ test("keeps the window title after cleanup by leaving automatic-rename off", asy
   assert.doesNotMatch(calls, /automatic-rename/);
 });
 
-test("posts Fertig. once the pane stayed done for five seconds", async (t) => {
+test("posts Done once the pane stayed done for five seconds", async (t) => {
   const fake = installFakes(t);
   const env = { status: "running" };
   mockTime(t);
@@ -158,9 +158,9 @@ test("posts Fertig. once the pane stayed done for five seconds", async (t) => {
     const line = fake.text();
     for (const part of [
       "-group opencode-tmux-%990001",
-      "-title Fix login",
-      "-subtitle dotfiles",
-      "-message Fertig.",
+      "-title main",
+      "-subtitle Fix login",
+      "-message Done",
       "--jump '%990001'",
     ])
       assert.ok(line.includes(part), `${part} missing in ${line}`);
@@ -169,7 +169,7 @@ test("posts Fertig. once the pane stayed done for five seconds", async (t) => {
   }
 });
 
-test("a failed run says Mit Fehler beendet.", async (t) => {
+test("a failed run says Failed", async (t) => {
   const fake = installFakes(t);
   const env = { status: "running" };
   mockTime(t);
@@ -180,7 +180,7 @@ test("a failed run says Mit Fehler beendet.", async (t) => {
     env.status = "idle";
     advance(t, 6000);
     await waitFor(() => fake.lines().length === 1);
-    assert.ok(fake.text().includes("-message Mit Fehler beendet."));
+    assert.ok(fake.text().includes("-message Failed"));
   } finally {
     await cleanup();
   }
@@ -211,7 +211,7 @@ test("removes the notification when the agent works again and on cleanup", async
   try {
     env.status = "idle";
     advance(t, 6000);
-    await waitFor(() => count("-message Fertig.") === 1);
+    await waitFor(() => count("-message Done") === 1);
 
     env.status = "running";
     advance(t, 1000);
@@ -219,7 +219,7 @@ test("removes the notification when the agent works again and on cleanup", async
 
     env.status = "idle";
     advance(t, 6000);
-    await waitFor(() => count("-message Fertig.") === 2);
+    await waitFor(() => count("-message Done") === 2);
   } finally {
     await cleanup();
   }
@@ -251,7 +251,7 @@ test("a refused notification shows one toast", async (t) => {
   mockTime(t);
   const { ctx: refusedCtx, toasts } = makeCtx(env);
   const cleanup = await plugin.setup(refusedCtx);
-  const posts = () => fake.lines().filter((line) => line.includes("-message Fertig.")).length;
+  const posts = () => fake.lines().filter((line) => line.includes("-message Done")).length;
   try {
     env.status = "idle";
     advance(t, 6000);
@@ -319,7 +319,7 @@ test("a remove that arrives during a slow post also clears the banner that lands
   try {
     env.status = "idle";
     advance(t, 6000);
-    await waitFor(() => fake.lines().some((line) => line.includes("-message Fertig.")));
+    await waitFor(() => fake.lines().some((line) => line.includes("-message Done")));
 
     env.status = "running";
     advance(t, 1000);
@@ -342,7 +342,7 @@ test("a title starting with a bracket is escaped", async (t) => {
     env.status = "idle";
     advance(t, 6000);
     await waitFor(() => fake.lines().length === 1);
-    assert.ok(fake.text().includes("-title \\[insights] analysis"), fake.text());
+    assert.ok(fake.text().includes("-subtitle \\[insights] analysis"), fake.text());
   } finally {
     await cleanup();
   }

@@ -85,30 +85,13 @@ test("a pending permission in a subagent is the request", () => {
   };
   assert.deepEqual(view({ route: at("a"), sessions }).request, {
     kind: "permission",
-    text: "shell git push origin main",
+    id: "per_1",
   });
 });
 
-test("a permission without resources is the action alone", () => {
-  const sessions = { a: { permissions: [{ id: "per_1", action: "edit", resources: [] }] } };
-  assert.equal(view({ route: at("a"), sessions }).request.text, "edit");
-});
-
-test("a pending question uses the field description, then title, then form title", () => {
-  const questionOf = (form) =>
-    view({ route: at("a"), sessions: { a: { forms: [{ id: "frm_1", ...form }] } } }).request;
-  assert.deepEqual(
-    questionOf({
-      title: "Questions",
-      fields: [{ key: "q", title: "Versand", description: "Wer soll senden?" }],
-    }),
-    { kind: "question", text: "Wer soll senden?" },
-  );
-  assert.equal(
-    questionOf({ title: "Questions", fields: [{ key: "q", title: "Versand" }] }).text,
-    "Versand",
-  );
-  assert.equal(questionOf({ title: "Questions", fields: [{ key: "q" }] }).text, "Questions");
+test("a pending form is a question request with the form's id", () => {
+  const sessions = { a: { forms: [{ id: "frm_1", title: "Questions", fields: [{ key: "q" }] }] } };
+  assert.deepEqual(view({ route: at("a"), sessions }).request, { kind: "question", id: "frm_1" });
 });
 
 test("a member's permission comes before its form", () => {
@@ -118,7 +101,16 @@ test("a member's permission comes before its form", () => {
       forms: [{ id: "frm_1", title: "Questions", fields: [{ key: "q" }] }],
     },
   };
-  assert.equal(view({ route: at("a"), sessions }).request.kind, "permission");
+  assert.deepEqual(view({ route: at("a"), sessions }).request, { kind: "permission", id: "per_1" });
+});
+
+test("the first member in family order supplies the request", () => {
+  const sessions = {
+    a: {},
+    b: { parentID: "a", forms: [{ id: "frm_1", title: "Questions", fields: [{ key: "q" }] }] },
+    c: { parentID: "a", permissions: [{ id: "per_1", action: "edit", resources: [] }] },
+  };
+  assert.deepEqual(view({ route: at("a"), sessions }).request, { kind: "question", id: "frm_1" });
 });
 
 test("a running subagent makes the shown session working", () => {
