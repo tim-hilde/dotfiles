@@ -12,6 +12,8 @@ import { homedir } from "node:os";
 import { derivePaneView, paneRoots } from "../../lib/tmux-pane-view.js";
 import { reapStale, isProcessAlive } from "../../lib/tmux-status-reap.js";
 import { watchServerRunning, SERVER_CHECK_MS } from "../../lib/server-running.js";
+import { settleState, notifyAction, isLookingAt, clickCommand } from "../../lib/pane-notify.js";
+import { postNotification, removeNotification } from "../../lib/mac-notifier.js";
 
 const STATE_DIR =
   process.env.OC_TMUX_STATE_DIR || join(homedir(), ".cache", "opencode-tmux");
@@ -22,6 +24,17 @@ const MAX_TITLE_LEN = 64;
 
 const windowTitle = (title) =>
   title.replace(/[\r\n\t]+/g, " ").trim().slice(0, MAX_TITLE_LEN);
+
+const tmuxOutput = (args) =>
+  new Promise((resolve, reject) =>
+    execFile("tmux", args, (error, stdout) => (error ? reject(error) : resolve(stdout))),
+  );
+
+const failureMessage = ({ code, error }) => {
+  if (code === 3) return "macOS erlaubt „OpenCode“ keine Mitteilungen (Systemeinstellungen → Mitteilungen).";
+  if (code === null) return "Benachrichtigung fehlgeschlagen (Code Zeitüberschreitung)";
+  return `Benachrichtigung fehlgeschlagen (Code ${code})${error ? `: ${error}` : ""}`;
+};
 
 export default {
   id: "tmux",
@@ -60,7 +73,70 @@ export default {
       }
     };
 
-    let last = {};
+    const group = `opencode-tmux-${pane}`;
+    const failed = new Set();
+    const offFailed = ctx.data.on("session.execution.failed", (event) =>
+      failed.add(event.data.sessionID),
+    );
+    const offStarted = ctx.data.on("session.execution.started", (event) =>
+      failed.delete(event.data.sessionID),
+    );
+
+    let disposed = false;
+    let posted = false;
+    let toasted = false;
+    let removals = 0;
+
+    const lookingAtPane = async () => {
+      try {
+        const [clients, paneInfo] = await Promise.all([
+          tmuxOutput(["list-clients", "-F", "#{client_flags}\t#{client_session}"]),
+          tmuxOutput([
+            "display-message",
+            "-p",
+            "-t",
+            pane,
+            "#{session_name}\t#{window_active}\t#{pane_active}",
+          ]),
+        ]);
+        return isLookingAt({ clients, paneInfo });
+      } catch {
+        return false;
+      }
+    };
+
+    const post = async (message, view) => {
+      const seen = removals;
+      if (await lookingAtPane()) return;
+      if (disposed || seen !== removals) return;
+      posted = true;
+      const result = await postNotification({
+        group,
+        title: view.title || "OpenCode",
+        subtitle: view.project,
+        message,
+        execute: clickCommand(pane, homedir()),
+      });
+      if (result.code === 0 || toasted) return;
+      toasted = true;
+      try {
+        ctx.ui.toast.show({
+          variant: "error",
+          title: "Mac-Benachrichtigung",
+          message: failureMessage(result),
+        });
+      } catch {}
+    };
+
+    const remove = () => {
+      removals++;
+      if (!posted) return;
+      posted = false;
+      removeNotification(group);
+    };
+
+    let last;
+    let doneSince;
     const tick = () => {
       let view;
       try {
@@ -69,45 +145,54 @@ export default {
       } catch {
         return;
       }
+      const settle = settleState({ last, view, doneSince, now: Date.now() });
+      doneSince = settle.doneSince;
+      const settled = { ...view, state: settle.state };
+      const prev = last;
+      last = settled;
+
       if (
-        view.state === last.state &&
-        view.title === last.title &&
-        view.project === last.project
-      )
-        return;
-      const titleChanged = view.title !== last.title;
-      last = view;
+        settled.state !== prev?.state ||
+        settled.title !== prev?.title ||
+        settled.project !== prev?.project
+      ) {
+        try {
+          writeFileSync(
+            tmpFile,
+            JSON.stringify({
+              pane,
+              state: settled.state,
+              title: settled.title,
+              project: settled.project,
+              pid: process.pid,
+              updatedAt: Date.now(),
+            }),
+          );
+          renameSync(tmpFile, file);
+        } catch {}
 
-      try {
-        writeFileSync(
-          tmpFile,
-          JSON.stringify({
-            pane,
-            state: view.state,
-            title: view.title,
-            project: view.project,
-            pid: process.pid,
-            updatedAt: Date.now(),
-          }),
-        );
-        renameSync(tmpFile, file);
-      } catch {}
-
-      const title = windowTitle(view.title);
-      if (titleChanged && title) {
-        execFile("tmux", ["rename-window", "-t", pane, title], () => {});
+        const title = windowTitle(settled.title);
+        if (settled.title !== prev?.title && title) {
+          execFile("tmux", ["rename-window", "-t", pane, title], () => {});
+        }
       }
+
+      const action = notifyAction(prev, settled, { failed: failed.has(settled.root) });
+      if (action?.type === "post") post(action.message, settled).catch(() => {});
+      else if (action?.type === "remove") remove();
     };
 
     const timer = setInterval(tick, POLL_MS);
     timer.unref?.();
 
-    let disposed = false;
     const cleanup = () => {
       if (disposed) return;
       disposed = true;
       clearInterval(timer);
       server.dispose();
+      offFailed();
+      offStarted();
+      if (posted) removeNotification(group);
       process.off("exit", cleanup);
       try {
         rmSync(file);
