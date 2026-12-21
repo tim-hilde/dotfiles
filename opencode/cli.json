@@ -18,8 +18,8 @@
     "-opencode.prompt.footer",
     "-opencode.notifications",
     "-cortexkit.anthropic-auth",
-    "@slkiser/opencode-quota@6.4.1",
-    "@cortexkit/opencode-magic-context@0.49.148",
+    "@slkiser/opencode-quota@6.6.0",
+    "@cortexkit/opencode-magic-context@0.49.153",
     "./plugins/tui/mcp-sidebar",
     "./plugins/tui/pr-sidebar"
   ],
@@ -44,7 +44,7 @@
     "scrollbar": true,
     "thinking": "hide",
     "grouping": "auto",
-    "verbosity": "low",
+    "verbosity": "medium",
     "image_preview": true
   },
   "animations": true,
