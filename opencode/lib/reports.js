@@ -5,7 +5,7 @@ import { homedir, tmpdir } from "node:os";
 import { basename, join, normalize } from "node:path";
 import { collectMentions, mergeMentions } from "./session-mentions.js";
 
-export const MAX_REPORTS = 10;
+const MAX_REPORTS = 10;
 export const REPORT_CHECK_MS = 10_000;
 
 // Not after a word character, `:`, `/` or `.`, so the path part of a web URL never counts.
