@@ -73,3 +73,11 @@ test("the limit counts existing files only", async () => {
   const list = await listReports([...paths, join(dir, "gone.html")], 10);
   assert.deepEqual(pathsOf(list), paths.slice(1));
 });
+test("shows the file name for reports that share a title", async () => {
+  const dir = tempDir();
+  writeFileSync(join(dir, "a.html"), "<title>Bericht</title>");
+  writeFileSync(join(dir, "b.html"), "<title>Bericht</title>");
+  writeFileSync(join(dir, "c.html"), "<title>Anders</title>");
+  const list = await listReports(["a.html", "b.html", "c.html"].map((name) => join(dir, name)));
+  assert.deepEqual(list.map((report) => report.title), ["a.html", "b.html", "Anders"]);
+});

@@ -47,5 +47,7 @@ async function readReport(path) {
 export async function listReports(paths, limit = MAX_REPORTS) {
   const reports = (await Promise.all(paths.map(readReport))).filter(Boolean);
   const byPath = new Map(reports.map((report) => [report.path, report]));
-  return mergeMentions(reports.map((report) => report.path), limit).map((path) => byPath.get(path));
+  const listed = mergeMentions(reports.map((report) => report.path), limit).map((path) => byPath.get(path));
+  const repeated = (title) => listed.filter((report) => report.title === title).length > 1;
+  return listed.map((report) => (repeated(report.title) ? { ...report, title: basename(report.path) } : report));
 }
