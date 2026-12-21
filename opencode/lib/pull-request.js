@@ -1,6 +1,7 @@
 // Pull request named in a session's chat, with its state read through one `gh api graphql` request.
 
 import { sharedCache, PR_CACHE_TTL_MS, pullRequestRef } from "./pr-cache.js"
+import { collectMentions, findMentionsInHistory, mergeMentions } from "./session-mentions.js"
 
 const KINDS = { OPEN: "open", MERGED: "merged", CLOSED: "closed" };
 const SYMBOLS = { open: "\uf407", draft: "\uf4dd", merged: "\uf419", closed: "\uf4dc" };
@@ -40,45 +41,25 @@ function commandText(part) {
   return "";
 }
 
-function partUrls(part) {
-  if (part.type === "text") return textUrls(part.text);
-  if (part.type !== "tool" || !URL_COMMANDS.test(commandText(part))) return [];
+function toolUrls(part) {
+  if (!URL_COMMANDS.test(commandText(part))) return [];
   return (part.state?.content ?? []).flatMap((item) => textUrls(item.text));
 }
 
-function messageUrls(message) {
-  if (message.type === "user") return textUrls(message.text);
-  if (message.type === "synthetic" && message.metadata?.source === "subagent") return textUrls(message.text);
-  if (message.type === "assistant") return (message.content ?? []).flatMap(partUrls);
-  return [];
-}
-
 function collectUrls(messages) {
-  return messages.flatMap(messageUrls);
+  return collectMentions(messages, { text: textUrls, tool: toolUrls });
 }
 
 export function mergePullRequestUrls(urls, limit = MAX_PULL_REQUESTS) {
-  const latestFirst = [];
-  for (const url of urls.toReversed()) if (!latestFirst.includes(url)) latestFirst.push(url);
-  return latestFirst.slice(0, limit).toReversed();
+  return mergeMentions(urls, limit);
 }
 
 export function findPullRequestUrls(messages, limit = MAX_PULL_REQUESTS) {
-  return mergePullRequestUrls(collectUrls(messages), limit);
+  return mergeMentions(collectUrls(messages), limit);
 }
 
-export async function findPullRequestUrlsInHistory(listPage, limit = MAX_PULL_REQUESTS, maxPages = 10) {
-  let found = [];
-  try {
-    let cursor;
-    for (let page = 0; page < maxPages; page++) {
-      const { data, cursor: next } = await listPage(cursor);
-      found = [...collectUrls(data.toReversed()), ...found];
-      cursor = next?.next;
-      if (!cursor || mergePullRequestUrls(found, Infinity).length >= limit) break;
-    }
-  } catch {}
-  return mergePullRequestUrls(found, limit);
+export function findPullRequestUrlsInHistory(listPage, limit = MAX_PULL_REQUESTS, maxPages = 10) {
+  return findMentionsInHistory(listPage, collectUrls, limit, maxPages);
 }
 
 const PASSED_CONCLUSIONS = new Set(["SUCCESS", "NEUTRAL", "SKIPPED"]);
