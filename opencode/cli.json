@@ -44,7 +44,7 @@
     "scrollbar": true,
     "thinking": "hide",
     "grouping": "auto",
-    "verbosity": "medium",
+    "verbosity": "low",
     "image_preview": true
   },
   "animations": true,
