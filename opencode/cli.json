@@ -21,7 +21,8 @@
     "@slkiser/opencode-quota@6.6.0",
     "@cortexkit/opencode-magic-context@0.49.153",
     "./plugins/tui/mcp-sidebar",
-    "./plugins/tui/pr-sidebar"
+    "./plugins/tui/pr-sidebar",
+    "./plugins/tui/report-sidebar"
   ],
   "diffs": {
     "wrap": "word",
