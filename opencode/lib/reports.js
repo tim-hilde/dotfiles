@@ -12,6 +12,7 @@ export const REPORT_CHECK_MS = 10_000;
 const REPORT_PATH = /(?<![\w:/.])(?:file:\/\/)?((?:\/|~\/|\$TMPDIR\/)[^\s'"`()[\]<>|,;*]*?\.html?)(?![\w/-]|\.\w)/g;
 const TITLE = /<title[^>]*>([\s\S]*?)<\/title>/i;
 const TITLE_BYTES = 64 * 1024;
+const NOT_A_REPORT = new Set(["ENOENT", "ENOTDIR", "EISDIR"]);
 
 function expand(path, env) {
   if (path.startsWith("~/")) return join(env.home, path.slice(2));
@@ -39,7 +40,8 @@ async function readReport(path) {
     } finally {
       await file.close();
     }
-  } catch {
+  } catch (error) {
+    if (!NOT_A_REPORT.has(error.code)) console.error(error);
     return undefined;
   }
 }

@@ -1,7 +1,7 @@
 // Run: node --test lib/reports.test.js
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { collectReportPaths, listReports, reportPaths } from "./reports.js";
@@ -80,4 +80,22 @@ test("shows the file name for reports that share a title", async () => {
   writeFileSync(join(dir, "c.html"), "<title>Anders</title>");
   const list = await listReports(["a.html", "b.html", "c.html"].map((name) => join(dir, name)));
   assert.deepEqual(list.map((report) => report.title), ["a.html", "b.html", "Anders"]);
+});
+
+test("logs an unexpected read error and lists the other reports", async (t) => {
+  const dir = tempDir();
+  writeFileSync(join(dir, "ok.html"), "<title>Gut</title>");
+  writeFileSync(join(dir, "locked.html"), "<title>Gesperrt</title>");
+  chmodSync(join(dir, "locked.html"), 0o000);
+  const logged = t.mock.method(console, "error", () => {});
+  const list = await listReports([join(dir, "locked.html"), join(dir, "ok.html")]);
+  assert.deepEqual(pathsOf(list), [join(dir, "ok.html")]);
+  assert.equal(logged.mock.callCount(), 1);
+  assert.equal(logged.mock.calls[0].arguments[0].code, "EACCES");
+});
+
+test("does not log a missing file", async (t) => {
+  const logged = t.mock.method(console, "error", () => {});
+  assert.deepEqual(await listReports([join(tempDir(), "gone.html")]), []);
+  assert.equal(logged.mock.callCount(), 0);
 });
