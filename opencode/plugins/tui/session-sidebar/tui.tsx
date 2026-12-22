@@ -24,7 +24,7 @@ const jumpTo = (pane: string) =>
 const sameGroups = (a: any[], b: any[]) => JSON.stringify(a) === JSON.stringify(b)
 
 function SessionsView(props: { context: any; groups: () => any[] }) {
-  const { theme } = props.context
+  const { theme, renderer } = props.context
   const [hovered, setHovered] = createSignal<string>()
   const [titleWidth, setTitleWidth] = createSignal<number>()
   const [view, updateView] = props.context.storage.store("view", { initial: { open: true } })
@@ -71,7 +71,11 @@ function SessionsView(props: { context: any; groups: () => any[] }) {
                         minWidth={0}
                         onMouseOver={() => setHovered(session.pane)}
                         onMouseOut={() => setHovered(undefined)}
-                        onMouseUp={() => jumpTo(session.pane)}
+                        onMouseUp={() => {
+                          // Releasing a text selection over the row also ends in a mouse-up.
+                          if (renderer.getSelection()?.getSelectedText()) return
+                          jumpTo(session.pane)
+                        }}
                       >
                         <text flexShrink={0} fg={theme.text.feedback[STATUS[session.state].tone].base}>
                           {STATUS[session.state].icon}
