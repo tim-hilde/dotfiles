@@ -31,16 +31,19 @@ test("ignores web URLs and relative paths", () => {
   assert.deepEqual(reportPaths(text, env), []);
 });
 
-test("collects report paths from the visible messages", () => {
+test("collects report paths from user and assistant text, not from subagent results or tools", () => {
   const messages = [
     { type: "user", text: "Schau /Users/x/a.html" },
     { type: "synthetic", metadata: { source: "subagent" }, text: "Fertig: /Users/x/b.html" },
     {
       type: "assistant",
-      content: [{ type: "tool", state: { input: { path: "/Users/x/c.html" }, content: [{ type: "text", text: "/Users/x/c.html" }] } }],
+      content: [
+        { type: "tool", state: { input: { path: "/Users/x/c.html" }, content: [{ type: "text", text: "/Users/x/c.html" }] } },
+        { type: "text", text: "Bericht: /Users/x/d.html" },
+      ],
     },
   ];
-  assert.deepEqual(collectReportPaths(messages), ["/Users/x/a.html", "/Users/x/b.html"]);
+  assert.deepEqual(collectReportPaths(messages), ["/Users/x/a.html", "/Users/x/d.html"]);
 });
 
 test("lists existing files with their title or file name", async () => {

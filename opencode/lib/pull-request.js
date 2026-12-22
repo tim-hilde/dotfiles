@@ -47,7 +47,7 @@ function toolUrls(part) {
 }
 
 function collectUrls(messages) {
-  return collectMentions(messages, { text: textUrls, tool: toolUrls });
+  return collectMentions(messages, { text: textUrls, subagent: textUrls, tool: toolUrls });
 }
 
 export function mergePullRequestUrls(urls, limit = MAX_PULL_REQUESTS) {

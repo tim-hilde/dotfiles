@@ -1,8 +1,8 @@
-// What a session's chat names: user messages, assistant text, subagent results, and tool parts for finders that read them.
+// What a session's chat names: user messages and assistant text, plus subagent results and tool parts for finders that read them.
 
 function messageMentions(message, find) {
   if (message.type === "user") return find.text(message.text);
-  if (message.type === "synthetic" && message.metadata?.source === "subagent") return find.text(message.text);
+  if (message.type === "synthetic" && message.metadata?.source === "subagent") return find.subagent?.(message.text) ?? [];
   if (message.type !== "assistant") return [];
   return (message.content ?? []).flatMap((part) => {
     if (part.type === "text") return find.text(part.text);

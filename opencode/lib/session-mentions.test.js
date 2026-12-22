@@ -10,7 +10,7 @@ const text = (value) => ({ type: "text", text: value });
 const tool = () => ({ type: "tool", state: { input: { command: "ls" }, content: [{ type: "text", text: "t" }] } });
 const itself = (value) => [value];
 
-test("collects text mentions from user, assistant text and subagent results only", () => {
+test("collects text mentions from user and assistant text only", () => {
   const messages = [
     user("a"),
     synthetic("subagent", "b"),
@@ -18,7 +18,12 @@ test("collects text mentions from user, assistant text and subagent results only
     assistant(text("d"), { type: "reasoning", text: "e" }, tool()),
     { type: "assistant" },
   ];
-  assert.deepEqual(collectMentions(messages, { text: itself }), ["a", "b", "d"]);
+  assert.deepEqual(collectMentions(messages, { text: itself }), ["a", "d"]);
+});
+
+test("passes subagent results to the subagent finder", () => {
+  const messages = [synthetic("subagent", "b"), synthetic("other", "c")];
+  assert.deepEqual(collectMentions(messages, { text: itself, subagent: itself }), ["b"]);
 });
 
 test("passes tool parts to the tool finder", () => {
