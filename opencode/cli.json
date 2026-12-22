@@ -19,6 +19,7 @@
     "-opencode.notifications",
     "-cortexkit.anthropic-auth",
     "@slkiser/opencode-quota@6.6.0",
+    "-opencode-magic-context",
     "./plugins/tui/session-sidebar",
     "./plugins/tui/mcp-sidebar",
     "./plugins/tui/pr-sidebar",
