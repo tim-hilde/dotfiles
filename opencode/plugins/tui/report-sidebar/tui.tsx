@@ -8,7 +8,10 @@ import { findMentionsInHistory, mergeMentions } from "../../../lib/session-menti
 
 const REPORT_ICON = "\uf15c"
 
-const openReport = (path: string) => execFile("open", [path], () => {})
+const RIGHT_BUTTON = 2
+
+const openReport = (path: string, button: number) =>
+  execFile("open", button === RIGHT_BUTTON ? ["-R", path] : [path], () => {})
 
 const sameList = (a: string[], b: string[]) => a.length === b.length && a.every((item, index) => item === b[index])
 
@@ -81,7 +84,7 @@ function ReportsView(props: {
                 minWidth={0}
                 onMouseOver={() => setHovered(report.path)}
                 onMouseOut={() => setHovered(undefined)}
-                onMouseUp={() => openReport(report.path)}
+                onMouseUp={(event: any) => openReport(report.path, event.button)}
               >
                 <box
                   flexGrow={1}
