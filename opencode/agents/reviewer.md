@@ -1,7 +1,7 @@
 ---
 description: Reviews stuff. Use when sth. needs a review. Will automatically use a skill for reviewing so no instructions necessary.
 mode: subagent
-model: anthropic/claude-opus-5-5#xhigh
+model: anthropic/claude-opus-5-6#xhigh
 permissions:
   - action: edit
     resource: "*"

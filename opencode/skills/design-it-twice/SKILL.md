@@ -10,7 +10,7 @@ One round. No voting.
    - two that pull toward opposite ends of the main tension in this problem (for example least new code vs. most robust),
    - one that bans the most obvious mechanism: "Do not use <X>. Find another way."
    A constraint is a goal, not a solution. If one design could satisfy two of them, sharpen one.
-3. Dispatch all drafters in one turn: agent `general`, `model: anthropic/claude-opus-5-5`, prompt = brief path + its constraint + "Push your constraint as far as it goes. Do not edit or create files. Do not dispatch subagents." Output contract, unless the caller gives its own, in at most 60 lines:
+3. Dispatch all drafters in one turn: agent `general`, `model: anthropic/claude-opus-5-6`, prompt = brief path + its constraint + "Push your constraint as far as it goes. Do not edit or create files. Do not dispatch subagents." Output contract, unless the caller gives its own, in at most 60 lines:
    1. Approach in at most 5 lines
    2. Sketch: code, data shape, or flow
    3. Trade-offs
