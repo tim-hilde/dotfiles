@@ -9,14 +9,13 @@ import {
 import { execFile } from "node:child_process";
 import { join } from "node:path";
 import { homedir } from "node:os";
+import { STATE_DIR } from "../../lib/agent-sessions.js";
 import { derivePaneView, paneRoots } from "../../lib/tmux-pane-view.js";
 import { reapStale, isProcessAlive } from "../../lib/tmux-status-reap.js";
 import { watchServerRunning, SERVER_CHECK_MS } from "../../lib/server-running.js";
 import { settleState, notifyAction, isLookingAt, clickCommand } from "../../lib/pane-notify.js";
 import { postNotification, removeNotification } from "../../lib/mac-notifier.js";
 
-const STATE_DIR =
-  process.env.OC_TMUX_STATE_DIR || join(homedir(), ".cache", "opencode-tmux");
 // Polled rather than event-driven: switching the TUI to an idle session emits
 // no server event, yet changes the pane's title and state.
 const POLL_MS = 1000;

@@ -1,9 +1,10 @@
 // Shared pull request data for the dashboard (`prs`) and the OpenCode pr sidebar.
 // One small file per pull request. The dashboard writes what it fetches, and the sidebar reads it before it runs gh itself.
 
-import { mkdirSync, readFileSync, renameSync, watch, writeFileSync } from "node:fs"
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { dirname, join } from "node:path"
+import { watchJsonFiles } from "./watch-json-files.js"
 
 const KINDS = new Set(["open", "draft", "merged", "closed"])
 const CI_STATES = new Set(["success", "failure", "pending", "none"])
@@ -72,17 +73,7 @@ export function writeSharedPullRequest(pr, now = Date.now(), base = sharedCacheB
 }
 
 export function watchSharedPullRequests(onChange, base = sharedCacheBase()) {
-  try {
-    mkdirSync(base, { recursive: true, mode: 0o700 })
-    const watcher = watch(base, { persistent: false }, (_event, name) => {
-      if (typeof name === "string" && name.endsWith(".json")) onChange(join(base, name))
-    })
-    watcher.on("error", console.error)
-    return () => watcher.close()
-  } catch (error) {
-    console.error(error)
-    return () => {}
-  }
+  return watchJsonFiles(base, onChange)
 }
 
 export const sharedCache = {
