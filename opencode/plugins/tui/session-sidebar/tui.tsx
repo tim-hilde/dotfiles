@@ -10,7 +10,9 @@ import { watchJsonFiles } from "../../../lib/watch-json-files.js"
 
 // State files report every change except a crashed pane or a moved or renamed window.
 const REFRESH_MS = 5_000
-const SESSIONS_ICON = "\uf120"
+// Empty rows between two tmux sessions, and columns that indent an OpenCode session. Whole numbers only.
+const GROUP_GAP = 0
+const SESSION_INDENT = 2
 // Same icons and colors as tmux/agent-fleet.sh.
 const STATUS: Record<string, { icon: string; tone: string }> = {
   working: { icon: "\uf04b", tone: "warning" },
@@ -46,7 +48,7 @@ function SessionsView(props: { context: any; groups: () => any[] }) {
             <text fg={theme.text.base}>{view.open ? "▼" : "▶"}</text>
           </Show>
           <text fg={theme.text.base}>
-            <b>{`${SESSIONS_ICON} Sessions`}</b>
+            <b>Sessions</b>
             <Show when={collapsible() && !view.open}>
               <span style={{ fg: theme.text.muted }}>{` (${count()})`}</span>
             </Show>
@@ -54,8 +56,8 @@ function SessionsView(props: { context: any; groups: () => any[] }) {
         </box>
         <Show when={!collapsible() || view.open}>
           <For each={props.groups()}>
-            {(group: any) => (
-              <box flexDirection="column">
+            {(group: any, index) => (
+              <box flexDirection="column" marginTop={index() > 0 ? GROUP_GAP : 0}>
                 <text fg={theme.text.base} wrapMode="none" truncate>
                   {group.name}
                 </text>
@@ -67,7 +69,7 @@ function SessionsView(props: { context: any; groups: () => any[] }) {
                       <box
                         flexDirection="row"
                         gap={1}
-                        paddingLeft={1}
+                        paddingLeft={SESSION_INDENT}
                         minWidth={0}
                         onMouseOver={() => setHovered(session.pane)}
                         onMouseOut={() => setHovered(undefined)}
