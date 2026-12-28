@@ -11,7 +11,9 @@
   ],
   "experimental": {
     "artifacts": true,
-    "full_codemode": true
+    "full_codemode": true,
+    "codemode_agents": true,
+    "codemode_repl": true
   },
   "permissions": [
     {
