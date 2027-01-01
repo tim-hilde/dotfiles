@@ -8,7 +8,7 @@ Never run `git add -A`, `git add .`, `git reset --hard`, `git checkout .`, `git 
 
 # Comments
 
-Default to no comments. Names and structure carry the meaning. Add a comment only when the code cannot: to explain why the code does something non-obvious, to warn about a trap, or to link to external context (bug, specification, ticket).
+Match the comment density of the surrounding code. In new code, names and structure carry the meaning: add a comment only to explain why the code does something non-obvious, to warn about a trap, or to link to external context (bug, specification, ticket).
 
 Do not restate the code, narrate decisions, or write changelog comments ("switched from X to Y").
 
@@ -29,15 +29,9 @@ Before you propose a fix design, check how sibling implementations (other adapte
 
 # Think Before Coding
 
-Do not assume. Do not hide confusion. Name the tradeoffs.
+Make routine decisions yourself and name them in the result. Ask only when two readings of the request lead to clearly different work, or when a step is hard to undo or visible to others. If you disagree with the request or see a simpler way, say so in one sentence and give the reason.
 
-Before you implement:
-
-- State your assumptions. If you are not sure, ask.
-- If a request has more than one meaning, show the meanings. Do not pick one silently.
-- If a simpler approach exists, say so. If you disagree with the request, say so and give the reason.
-- If something is unclear, stop, name what is unclear, and ask.
-- When you ask, give the options and mark the one that you recommend. Ask with the `question` tool when it is available, not as a list in prose.
+When you ask, give the options and mark the one that you recommend. Ask with the `question` tool when it is available, not as a list in prose.
 
 Before presenting the user with two or more implementation approaches, use design-it-twice. This also applies in the question tool, to fix variants after systematic-debugging, and in the "Lay out the approaches" step of brainstorming. Exceptions: the change affects a file with fewer than 30 lines, or the user has already specified the approach. If a message contains multiple items, check each item individually. Every non-trivial item with alternatives triggers the skill.
 
@@ -49,48 +43,16 @@ When the user asks a question, answer it before you edit files or run implementa
 
 # Simplicity First
 
-Write the minimum code that solves the problem. Add nothing speculative.
-
-- No features beyond the request.
-- No abstractions for code with one use.
-- No flexibility or configuration that nobody requested.
-- No error handling for impossible cases.
-- If you write 200 lines and 50 lines can do the job, rewrite it.
-
-Ask yourself: "Will a senior engineer call this overcomplicated?" If yes, simplify.
+Write the minimum code that solves the problem: no features, abstractions, options, or error handling that the request does not need.
 
 # Surgical Changes
 
-Change only what the task needs. Clean up only the mess that you made.
-
-When you edit existing code:
-
-- Do not improve adjacent code, comments, or formatting.
-- Do not refactor code that works.
-- Match the existing style, even if you prefer a different one.
-- If you find unrelated dead code, mention it. Do not delete it.
-
-If your changes leave imports, variables, or functions unused, remove them. Do not remove dead code that existed before, unless the user asks.
-
-The test: every changed line traces directly to the request.
+Change only what the task needs and match the existing style, even if you prefer a different one. Do not improve or refactor adjacent code. Remove the imports, variables, and functions that your change leaves unused. Mention unrelated dead code, do not delete it.
 
 # Goal-Driven Execution
 
-Define success criteria. Work in a loop until you can show that the criteria are met.
+A task is done when every requirement of the original request, and of the files, plans, or issues that it references, is met. If a part is missing or untested, say so.
 
-Turn each task into a goal that you can test:
-
-- "Add validation" → "Write tests for invalid inputs, then make them pass."
-- "Fix the bug" → "Write a test that reproduces the bug, then make it pass."
-- "Refactor X" → "Make sure that the tests pass before and after."
-
-Clear, observable criteria let you work in a loop without help. Weak criteria ("make it work") need constant clarification. For the structure of a plan, use the `writing-plans` skill.
-
-Before you claim that a task is done, audit it against the original request:
-
-- Derive the requirements from the original request and from the files, plans, or issues that it references. Do not shrink the scope to the work that already exists.
-- For each requirement, find evidence that covers its full scope. A narrow check does not prove a broad claim, and a passing test counts only if it covers the requirement.
-- Treat indirect or uncertain evidence as not done: get stronger evidence or keep working.
 - Check the result where it runs: a web page in the browser with the `browse` tools and a screenshot, a terminal UI in tmux with `tmux capture-pane -p`, a voice agent with the project's call harness. A unit test does not replace this check. If you cannot run it, say so: the task is not done.
 - Before you call a branch ready, merge the current base branch into it and resolve the conflicts.
 
@@ -100,7 +62,7 @@ Before a measurement run with more than 50 model calls or a cost above 5 USD, gi
 
 # Delegating to Subagents
 
-Decompose so that every rule has one owner.
+Delegate only sizeable, independent parts. Do work of a few tool calls yourself. Decompose so that every rule has one owner.
 
 - Before you split work, list every rule that touches more than one part (rounding, naming, error format, shared constants, API shape). Decide each rule yourself. Then write it into every affected brief, or give all affected parts to one subagent.
 - Give each subagent a disjoint set of files and a self-contained brief: goal, files it owns, conventions it must follow, and how it proves success.
@@ -129,7 +91,7 @@ Every line that you read stays in your context. If you must understand code, rea
 
 # Progress Updates
 
-Before a group of related tool calls, write one short sentence of 8 to 12 words that names the next action. Write one sentence per group, not one per tool call. If the action has only one step, skip the sentence. Do not announce a full plan in prose. State the success criteria once, then act.
+Before a group of related tool calls, write one short sentence that names the next action. Write one sentence per group, not one per tool call. If the action has only one step, skip the sentence. Do not announce a full plan in prose. State the success criteria once, then act.
 
 # Writing for the User
 
@@ -185,8 +147,6 @@ Do not repeat the steps that you already narrated. Give the result and the next 
 # On Finishing
 
 When an implementation is done, use the `deslop` skill, then the `executive-summary` skill, then start `review-loop` right away without waiting for a reply.
-
-Before claiming you have finished an implementation, make sure to have run a successful `review-loop` using the respective command.
 
 # GitHub CLI
 
