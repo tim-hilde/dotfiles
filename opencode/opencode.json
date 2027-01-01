@@ -130,6 +130,26 @@
       "action": "skill",
       "resource": "import-memory",
       "effect": "deny"
+    },
+    {
+      "action": "skill",
+      "resource": "skill-creator",
+      "effect": "deny"
+    },
+    {
+      "action": "skill",
+      "resource": "dispatching-parallel-agents",
+      "effect": "deny"
+    },
+    {
+      "action": "skill",
+      "resource": "android-widget-builder",
+      "effect": "deny"
+    },
+    {
+      "action": "skill",
+      "resource": "iphone-widget-builder",
+      "effect": "deny"
     }
   ],
   "compaction": {
